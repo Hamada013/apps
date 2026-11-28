@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4e5f">
+<title>تطبيقاتي</title>
+<meta name="description" content="كل تطبيقات أحمد غانم لعلاج النطق واللغة في مكان واحد.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#f2f6f8;--card:#fff;--ink:#1f2d3a;--muted:#5d6b78;--line:#dbe3ea;--teal:#1f4e5f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Geeza Pro","Segoe UI",system-ui,sans-serif;line-height:1.6;letter-spacing:normal;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px));background:var(--card);border-bottom:1px solid var(--line)}
+header img{width:48px;height:48px;border-radius:14px}
+header h1{margin:0;font-size:24px}
+main{max-width:900px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:18px 12px}
+.app{display:grid;justify-items:center;gap:6px;text-align:center;color:var(--ink);text-decoration:none;padding:6px;border-radius:22px}
+.app:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.app img,.app .mono{width:80px;height:80px;border-radius:22px;box-shadow:0 6px 16px #1f2d3a1f;background:var(--card);object-fit:cover}
+.app .mono{display:grid;place-items:center;font-size:32px;font-weight:800;color:#fff;background:var(--teal)}
+.app b{font-size:16px;line-height:1.3}.app small{color:var(--muted);font-size:12.5px;line-height:1.3}
+.app:active img,.app:active .mono{transform:scale(.94)}
+.who{margin:28px auto 0;max-width:440px;padding:16px;border-radius:22px;background:var(--card);border:1px solid var(--line);text-align:center}
+.who p{margin:0 0 10px;font-size:20px;font-weight:800}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.links a{display:grid;justify-items:center;min-height:64px;align-content:center;border-radius:16px;background:#f2f8fb;color:#0b6f80;text-decoration:none;font-weight:700}
+.links a:first-child{background:#e9f8ef;color:#15803d}
+.links small{color:var(--muted);font-weight:500;direction:ltr}
+</style>
+</head>
+<body>
+<header><img src="icons/icon-192.png" alt=""><h1>تطبيقاتي</h1></header>
+<main>
+  <nav class="grid" id="apps" aria-label="التطبيقات"></nav>
+  <section class="who" aria-label="المعالج"><p dir="ltr">SLP. AhmadGhanem</p>
+    <div class="links"><a href="https://wa.me/963988451245" target="_blank" rel="noopener">واتساب<small>+963 988 451 245</small></a><a href="https://ahmadghanem-slp.pages.dev" target="_blank" rel="noopener">الموقع<small>ahmadghanem-slp.pages.dev</small></a></div></section>
+</main>
+<script>
+(async () => {
+  const letter = n => esc(n.replace(/^ال/, '')[0] || n[0]);
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let apps = []; try { apps = await (await fetch('apps.json')).json(); } catch {}
+  document.getElementById('apps').innerHTML = apps.map(a => `<a class="app" href="${esc(a.url)}"><span>${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.outerHTML='<span class=mono>${letter(a.name)}</span>'">` : `<span class="mono">${letter(a.name)}</span>`}</span><b>${esc(a.name)}</b><small>${esc(a.about)}</small></a>`).join('');
+})();
+if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>

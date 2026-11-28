@@ -1,0 +1,17 @@
+[
+  { "id": "voc", "name": "كلمة", "about": "المفاهيم والكلمات", "url": "https://hamada013.github.io/vocabulary-builder/", "icon": "https://hamada013.github.io/vocabulary-builder/icons/icon-192.png" },
+  { "id": "senb", "name": "جملة", "about": "بناء الجمل", "url": "https://hamada013.github.io/sentences-builder/", "icon": "https://hamada013.github.io/sentences-builder/assets/icons/icon-192.png" },
+  { "id": "taffaha", "name": "مقطع", "about": "المقاطع", "url": "https://hamada013.github.io/syllables-builder/", "icon": "https://hamada013.github.io/syllables-builder/assets/icons/icon-192.png" },
+  { "id": "follow", "name": "اتبع التعليمات", "about": "فهم التعليمات", "url": "https://hamada013.github.io/follow-direction/", "icon": "https://hamada013.github.io/follow-direction/assets/icon-192.png" },
+  { "id": "articulation", "name": "تدريب النطق", "about": "الأصوات والكلمات", "url": "https://hamada013.github.io/speech-sound-arctic-/", "icon": "https://hamada013.github.io/speech-sound-arctic-/icons/icon-192.png" },
+  { "id": "arabicsounds", "name": "أصواتي العربية", "about": "أصوات الكلام", "url": "https://hamada013.github.io/arabic-sounds/", "icon": "https://hamada013.github.io/arabic-sounds/icons/icon-192.png" },
+  { "id": "auditory-rehabilitation", "name": "أصوات من حولي", "about": "الاستماع والتمييز", "url": "https://hamada013.github.io/non-speech-sounds-rehab/", "icon": "https://hamada013.github.io/non-speech-sounds-rehab/icons/icon-192.png" },
+  { "id": "aural", "name": "التأهيل السمعي", "about": "السمع والإصغاء", "url": "https://hamada013.github.io/aural-rehabilitation-/", "icon": "https://hamada013.github.io/aural-rehabilitation-/icons/icon-192.png" },
+  { "id": "bw", "name": "قبل الكلمة", "about": "مهارات ما قبل الكلام", "url": "https://hamada013.github.io/before-the-word/", "icon": "https://hamada013.github.io/before-the-word/icons/icon-192.png" },
+  { "id": "fluency", "name": "كلام وطلاقة", "about": "الطلاقة والتنفس", "url": "https://hamada013.github.io/fluency-flow/", "icon": "https://hamada013.github.io/fluency-flow/assets/icons/icon-192.png" },
+  { "id": "vbmapp", "name": "VB-MAPP", "about": "التقييم", "url": "https://hamada013.github.io/vb-mapp/", "icon": "https://hamada013.github.io/vb-mapp/icons/icon-192.png" },
+  { "id": "english-artic", "name": "Speech Sounds", "about": "English articulation", "url": "https://hamada013.github.io/English-speech-artic/", "icon": "https://hamada013.github.io/English-speech-artic/icons/icon-192.png" },
+  { "id": "ihki", "name": "احكي حلو", "about": "الكلام المريح", "url": "https://hamada013.github.io/tools/ihki-hilou/", "icon": "https://hamada013.github.io/tools/ihki-hilou/assets/icons/icon-192.png" },
+  { "id": "verb", "name": "الأفعال", "about": "الأفعال في الاستخدام", "url": "https://hamada013.github.io/tools/verb/", "icon": "" },
+  { "id": "seq", "name": "التسلسل", "about": "ترتيب الخطوات", "url": "https://hamada013.github.io/tools/seq/", "icon": "" }
+]
