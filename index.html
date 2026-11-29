@@ -24,6 +24,8 @@ main{max-width:900px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-rig
 .app .mono{display:grid;place-items:center;font-size:32px;font-weight:800;color:#fff;background:var(--teal)}
 .app b{font-size:16px;line-height:1.3}.app small{color:var(--muted);font-size:12.5px;line-height:1.3}
 .app:active img,.app:active .mono{transform:scale(.94)}
+.for{margin:0 0 16px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.all{text-align:center;margin:18px 0 0}.all button{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:transparent;color:var(--muted);font:inherit;text-decoration:underline;cursor:pointer}
 .who{display:flex;align-items:center;gap:8px;margin:28px auto 0;max-width:440px;box-sizing:border-box;padding:6px 12px 6px 6px;border-radius:14px;background:#faf8fc;border:1px solid #ece7f2}
 .who p{flex:1;margin:0;font-size:14px;font-weight:800}
 .who p small{display:block;font-size:11px;font-weight:500;color:#6b6b78}
@@ -34,9 +36,11 @@ main{max-width:900px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-rig
 </style>
 </head>
 <body>
-<header><img src="icons/icon-192.png" alt=""><h1>تطبيقاتي</h1></header>
+<header><img src="icons/icon-192.png" alt=""><h1 id="title">تطبيقاتي</h1></header>
 <main>
+  <p class="for" id="for" hidden></p>
   <nav class="grid" id="apps" aria-label="التطبيقات"></nav>
+  <p class="all" id="all" hidden><button type="button">عرض كل التطبيقات</button></p>
   <section class="who" aria-label="المعالج"><p dir="ltr">SLP. AhmadGhanem<small>Speech-language therapist</small></p><a href="https://wa.me/963988451245" target="_blank" rel="noopener" aria-label="واتساب +963 988 451 245" title="واتساب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9.2 9.3c.3 2 1.6 3.4 3.6 4.1l1.1-1.1 1.8.8-.4 1.6c-3.4.2-6.6-3-6.4-6.4l1.6-.4.8 1.8z"/></svg></a><a href="https://ahmadghanem-slp.pages.dev" target="_blank" rel="noopener" aria-label="الموقع ahmadghanem-slp.pages.dev" title="الموقع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5M12 3.5C9.6 5.9 8.5 8.8 8.5 12s1.1 6.1 3.5 8.5"/></svg></a></section>
 </main>
 <script>
@@ -44,6 +48,22 @@ main{max-width:900px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-rig
   const letter = n => esc(n.replace(/^ال/, '')[0] || n[0]);
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let apps = []; try { apps = await (await fetch('apps.json')).json(); } catch {}
+  // A parent's personal link (#c=number&n=name&a=app,app): keep it on this device (all apps are on this site, so the
+  // first app opened signs in by itself), show only the child's apps, and take the details out of the address bar.
+  const CHILD_KEY = 'speech-entry-link-v1', get = () => { try { return JSON.parse(localStorage.getItem(CHILD_KEY)); } catch { return null; } };
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (/^\d{6}$/.test(hash.get('c') || '') && hash.get('n')) {
+    try { localStorage.setItem(CHILD_KEY, JSON.stringify({ code: hash.get('c'), name: hash.get('n').slice(0, 60), apps: (hash.get('a') || '').split(',').filter(Boolean) })); } catch {}
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  let child = get(); try { const entry = JSON.parse(localStorage.getItem('speech-entry-v1')); if (entry?.mode === 'parent' && entry.child) child = { ...child, name: entry.child.name, apps: entry.child.apps || child?.apps || [] }; } catch {}
+  if (child?.apps?.length) {
+    apps = apps.filter(a => child.apps.includes(a.id));
+    document.getElementById('title').textContent = 'تطبيقات ' + child.name;
+    const note = document.getElementById('for'); note.hidden = false; note.textContent = 'اضغط أي تطبيق: يفتح على حساب ' + child.name + ' مباشرة.';
+    const all = document.getElementById('all'); all.hidden = false;
+    all.querySelector('button').onclick = () => { try { localStorage.removeItem(CHILD_KEY); } catch {} location.reload(); };
+  }
   document.getElementById('apps').innerHTML = apps.map(a => `<a class="app" href="${esc(a.url)}"><span>${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.outerHTML='<span class=mono>${letter(a.name)}</span>'">` : `<span class="mono">${letter(a.name)}</span>`}</span><b>${esc(a.name)}</b><small>${esc(a.about)}</small></a>`).join('');
 })();
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
