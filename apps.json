@@ -11,7 +11,6 @@
   { "id": "fluency", "name": "كلام وطلاقة", "about": "الطلاقة والتنفس", "url": "https://hamada013.github.io/fluency-flow/", "icon": "https://hamada013.github.io/fluency-flow/assets/icons/icon-192.png" },
   { "id": "vbmapp", "name": "VB-MAPP", "about": "التقييم", "url": "https://hamada013.github.io/vb-mapp/", "icon": "https://hamada013.github.io/vb-mapp/icons/icon-192.png" },
   { "id": "english-artic", "name": "Speech Sounds", "about": "English articulation", "url": "https://hamada013.github.io/English-speech-artic/", "icon": "https://hamada013.github.io/English-speech-artic/icons/icon-192.png" },
-  { "id": "ihki", "name": "احكي حلو", "about": "الكلام المريح", "url": "https://hamada013.github.io/tools/ihki-hilou/", "icon": "https://hamada013.github.io/tools/ihki-hilou/assets/icons/icon-192.png" },
   { "id": "verb", "name": "الأفعال", "about": "الأفعال في الاستخدام", "url": "https://hamada013.github.io/tools/verb/", "icon": "" },
   { "id": "seq", "name": "التسلسل", "about": "ترتيب الخطوات", "url": "https://hamada013.github.io/tools/seq/", "icon": "" }
 ]
