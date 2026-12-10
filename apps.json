@@ -9,7 +9,6 @@
   { "id": "aural", "name": "التأهيل السمعي", "about": "السمع والإصغاء", "url": "https://hamada013.github.io/aural-rehabilitation-/", "icon": "https://hamada013.github.io/aural-rehabilitation-/icons/icon-192.png" },
   { "id": "bw", "name": "قبل الكلمة", "about": "مهارات ما قبل الكلام", "url": "https://hamada013.github.io/before-the-word/", "icon": "https://hamada013.github.io/before-the-word/icons/icon-192.png" },
   { "id": "fluency", "name": "كلام وطلاقة", "about": "الطلاقة والتنفس", "url": "https://hamada013.github.io/fluency-flow/", "icon": "https://hamada013.github.io/fluency-flow/assets/icons/icon-192.png" },
-  { "id": "vbmapp", "name": "VB-MAPP", "about": "التقييم", "url": "https://hamada013.github.io/vb-mapp/", "icon": "https://hamada013.github.io/vb-mapp/icons/icon-192.png" },
   { "id": "english-artic", "name": "Speech Sounds", "about": "English articulation", "url": "https://hamada013.github.io/English-speech-artic/", "icon": "https://hamada013.github.io/English-speech-artic/icons/icon-192.png" },
   { "id": "verb", "name": "الأفعال", "about": "الأفعال في الاستخدام", "url": "https://hamada013.github.io/tools/verb/", "icon": "" },
   { "id": "seq", "name": "التسلسل", "about": "ترتيب الخطوات", "url": "https://hamada013.github.io/tools/seq/", "icon": "" }
