@@ -1,4 +1,5 @@
 [
+  { "id": "board", "name": "لوحتي", "about": "جدول الجلسة والنجوم", "url": "https://hamada013.github.io/my-board/", "icon": "https://hamada013.github.io/my-board/assets/icons/icon-192.png" },
   { "id": "voc", "name": "كلمة", "about": "المفاهيم والكلمات", "url": "https://hamada013.github.io/vocabulary-builder/", "icon": "https://hamada013.github.io/vocabulary-builder/icons/icon-192.png" },
   { "id": "senb", "name": "جملة", "about": "بناء الجمل", "url": "https://hamada013.github.io/sentences-builder/", "icon": "https://hamada013.github.io/sentences-builder/assets/icons/icon-192.png" },
   { "id": "taffaha", "name": "مقطع", "about": "المقاطع", "url": "https://hamada013.github.io/syllables-builder/", "icon": "https://hamada013.github.io/syllables-builder/assets/icons/icon-192.png" },
