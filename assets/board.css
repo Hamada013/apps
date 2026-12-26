@@ -9,7 +9,7 @@ html{-webkit-text-size-adjust:100%;scroll-padding:88px 0 100px}
 body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:500 17px/1.7 Cairo,"Geeza Pro","Segoe UI",system-ui,sans-serif;letter-spacing:normal;-webkit-tap-highlight-color:transparent;overflow-wrap:break-word}
 h1,h2,h3,p,ul,ol,dl,dd,figure,fieldset{margin:0;padding:0;border:0}ul,ol{list-style:none}
 button,input,textarea{font:inherit;color:inherit;letter-spacing:normal}button{border:0;background:none;cursor:pointer;touch-action:manipulation}a{color:inherit}svg{display:block;width:24px;height:24px}img{display:block}
-:focus-visible{outline:3px solid var(--teal-2);outline-offset:3px}main:focus{outline:0}
+:focus-visible{outline:3px solid var(--teal-2);outline-offset:3px}main:focus,h2:focus{outline:0}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* Buttons: words or an icon, never both. */
@@ -123,7 +123,7 @@ dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border
 
 .cols>.card{break-inside:avoid;margin-bottom:16px}
 @media (min-width:700px){.board main>.cols{grid-column:1/-1;columns:2;column-gap:16px}.board main>.byapp{grid-column:1/-1}.board main>.write,.board main>.sent,.board main>.summary{grid-column:1}.board main>.proudbox{grid-column:2;grid-row:2/span 4}
- .board main{grid-template-columns:1fr 1fr}.board main>.big,.board main>.seg,.board main>.note,.board main>.fine,.board main>.today,.board main>.win,.board main>.hello-card,.board main>.who,.board main>.parts,.board main>.apps,.board main>.empty,.board main>.chart{grid-column:1/-1}
+ .board main{grid-template-columns:1fr 1fr}.board main>.big,.board main>.seg,.board main>.note,.board main>.fine,.board main>.today,.board main>.card:has(.letter),.board main>.win,.board main>.hello-card,.board main>.who,.board main>.parts,.board main>.apps,.board main>.empty,.board main>.chart{grid-column:1/-1}
  .today{grid-template-columns:auto 1fr auto;padding:28px}.today .main{grid-column:auto;grid-row:1;grid-column-start:3;margin:0;padding-inline:44px}.today .done-today{grid-column:2/-1}.today .main{align-self:center}
  .apps .grid,.launcher .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.bars{gap:14px}.name{font-size:14.5px}.win .row{flex:0 0 auto}}
 @media (min-width:900px),(orientation:landscape) and (max-height:520px){.board #app{display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-rows:auto auto 1fr;min-height:100dvh}.board .preview{grid-column:1/-1}.board .top{grid-column:2;width:100%;padding-top:20px}.board main{grid-column:2;width:100%;padding-bottom:40px}
@@ -137,3 +137,14 @@ dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border
  @keyframes pop{from{transform:scale(.4);opacity:0}}@keyframes rise{from{transform:translateY(24px);opacity:0}}@keyframes grow{from{transform:scaleY(0)}}@keyframes widen{from{transform:scaleX(0)}}.cover span{animation:wait 1.3s linear infinite}@keyframes wait{from{background-position:100% 0}to{background-position:0 0}}}
 .quiet .bars i,.quiet .meter i{animation:none}
 @media (forced-colors:active){.bars i,.meter i,.stage .on,.dots .on i,.parts div{forced-color-adjust:none}}
+
+/* Locked for now, new, thank you, the pack of achievements */
+.pic{position:relative;display:block}.pic>i,.face.shut>i{position:absolute;inset-inline-end:-6px;bottom:-6px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;box-shadow:0 0 0 3px var(--card)}.pic>i svg{width:20px;height:20px}
+.tile.shut img{filter:grayscale(1);opacity:.5}.tile.shut b{color:var(--muted)}
+.face.shut{position:relative;overflow:visible}.face.shut>i{width:46px;height:46px;box-shadow:0 0 0 4px var(--bg)}.face.shut>i svg{width:26px;height:26px}
+.tile{position:relative}.tile mark{position:absolute;top:0;inset-inline-end:6px;padding:0 9px;border-radius:99px;background:var(--coral);color:#fff;font-size:12.5px;font-weight:800;line-height:24px}
+.lockbox{display:grid;justify-items:center;gap:16px;padding:8px 0 4px;text-align:center}.lockbox img{width:96px;height:96px;border-radius:26px;filter:grayscale(1);opacity:.6}.lockbox .pic>i{width:44px;height:44px}.lockbox .pic>i svg{width:26px;height:26px}
+.heart{display:grid;place-items:center;width:52px;height:52px;margin:6px 0 -8px;margin-inline-start:auto;padding:0}.heart svg{width:38px;height:38px}.heart:disabled{cursor:default;opacity:.5}
+.pack{position:relative;margin-bottom:14px}.pack .ach{margin:0;padding:16px;border-radius:20px;background:#fff;box-shadow:0 0 0 1px var(--line),0 6px 18px #17323c14}.pack [data-card]{position:relative;z-index:1}.pack .under{position:absolute;inset:0;transform:translateY(9px) scale(.955);overflow:hidden}.pack .under>*{visibility:hidden}
+.proud>header .icon{width:44px;height:44px;margin-block:-6px}.proud>header .icon svg{transform:scaleX(-1)}[dir=ltr] .proud>header .icon svg{transform:none}
+.top>img{width:58px;height:58px}

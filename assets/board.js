@@ -1,6 +1,8 @@
-/* The parents' board (2026-12-26). Parents sign in once with the child's name and number and find, in one place: the
+/* The parents' board (2026-12-26). The therapist sends one private link; it opens this board signed in, with nothing to
+ * type (no name, number or password), and every app opened from here is signed in too. Parents find, in one place: the
  * apps the therapist turned on, the goals being worked on, the plan, the time practised at home, and a way to write to
- * the therapist. Nothing of the therapist is ever shown here or in the apps opened from here: no therapist key, no
+ * the therapist. What the therapist changes shows here by itself: a new app, an app locked for now, the whole board
+ * locked for now (the switch on the clinic board; the database refuses the phone meanwhile, and it opens again by itself). Nothing of the therapist is ever shown here or in the apps opened from here: no therapist key, no
  * account switching. No percentages, tests or assessments either: stages in words, stars and time only.
  *
  * Data: children/{id} in the clinic database (assets/clinic.js; its `family` part is written by the clinic board, file
@@ -13,21 +15,26 @@
 (() => {
     'use strict';
     const A = window.FDApps, Clinic = window.Clinic, app = document.getElementById('app');
-    const ENTRY = 'speech-entry-v1', LINK = 'speech-entry-link-v1', CACHE = 'family-board-v1', LANG = 'family-board-lang', NOTES = 'family-notes-v1', FACE = 'family-face-v1', SEEN = 'family-seen-v1', HELLO = 'family-hello-v1', WHO = 'speech-child-profile-v1', VIEW = 'suite-family-view';
+    const ENTRY = 'speech-entry-v1', LINK = 'speech-entry-link-v1', CACHE = 'family-board-v1', LANG = 'family-board-lang', NOTES = 'family-notes-v1', FACE = 'family-face-v1', SEEN = 'family-seen-v1', HELLO = 'family-hello-v1', WHO = 'speech-child-profile-v1', KEY = 'speech-entry-key-v1', KNOWN = 'family-apps-v1', HEARTS = 'family-hearts-v1', VIEW = 'suite-family-view';
     const PHONE = '963988451245', SITE = 'https://ahmadghanem-slp.pages.dev';
     const get = (k, f = null) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
     const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     let lang = get(LANG) === 'en' ? 'en' : 'ar'; const W = (ar, en) => lang === 'en' ? en : ar;
-    const digits = v => String(v || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\D/g, '');
-    const checkDigit = five => String([...five].reduce((s, d, i) => s + Number(d) * (i % 2 ? 3 : 1), 0) * 7 % 10), validCode = code => /^\d{6}$/.test(code) && checkDigit(code.slice(0, 5)) === code[5];
+    // The key in a private link, or typed on its own: 12 letters and digits (no 0/O, 1/I/L).
+    const keyIn = text => (/(?:^|[#&?]k=)([A-HJ-NP-Z2-9]{12})(?![A-Za-z0-9])/i.exec(String(text || '').trim()) || [])[1]?.toUpperCase() || '';
+    // iPhone and iPad keep a home-screen page's storage apart from Safari's, so there the link stays in the address: the
+    // icon made from it opens signed in. Everywhere else the key leaves the address bar at once.
+    const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const address = tab => { const t = tab && tab !== 'home' ? tab : '', k = IOS && !S.preview && get(KEY); return location.pathname + location.search + (k ? `#k=${k}${t ? '&t=' + t : ''}` : t ? '#' + t : ''); };
+    const tabIn = () => { const h = location.hash.slice(1), t = /(?:^|&)t=([\w=-]+)/.exec(h); return t ? t[1] : /^\w*k=/.test(h) ? '' : h; };
 
     // ---- Words for numbers and dates (day/month/year, Western digits) ----
     const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const noon = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d; }, shift = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
     const date = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `<bdi dir="ltr">${+m[3]}/${+m[2]}/${m[1]}</bdi>` : ''; };
     const DAYS = [['أحد', 'Sun'], ['اثنين', 'Mon'], ['ثلاثاء', 'Tue'], ['أربعاء', 'Wed'], ['خميس', 'Thu'], ['جمعة', 'Fri'], ['سبت', 'Sat']];
-    const MONTHS = [['ك٢', 'Jan'], ['شباط', 'Feb'], ['آذار', 'Mar'], ['نيسان', 'Apr'], ['أيار', 'May'], ['حزيران', 'Jun'], ['تموز', 'Jul'], ['آب', 'Aug'], ['أيلول', 'Sep'], ['ت١', 'Oct'], ['ت٢', 'Nov'], ['ك١', 'Dec']];
+    const MONTHS = [['ك2', 'Jan'], ['شباط', 'Feb'], ['آذار', 'Mar'], ['نيسان', 'Apr'], ['أيار', 'May'], ['حزيران', 'Jun'], ['تموز', 'Jul'], ['آب', 'Aug'], ['أيلول', 'Sep'], ['ت1', 'Oct'], ['ت2', 'Nov'], ['ك1', 'Dec']];
     const count = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`;
     const hours = n => W(count(n, 'ساعة', 'ساعتان', 'ساعات', 'ساعة'), `${n} h`), mins = n => W(count(n, 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة'), `${n} min`);
     const span = m => { const h = Math.floor(m / 60), r = m % 60; return h ? hours(h) + (r ? W(' و', ' ') + mins(r) : '') : m ? mins(m) : W('لا وقت بعد', 'none yet'); };
@@ -38,7 +45,7 @@
     const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     const I = { home: svg('<path d="M4 11.5 12 5l8 6.5M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>'), goals: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6" fill="currentColor"/>'), plan: svg('<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>'),
         time: svg('<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>'), share: svg('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M12 13.6s-3.2-1.8-3.2-3.8A1.6 1.6 0 0 1 12 9a1.6 1.6 0 0 1 3.2.8c0 2-3.2 3.8-3.2 3.8z"/>'),
-        gear: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'), close: svg('<path d="m6 6 12 12M18 6 6 18"/>'), back: svg('<path d="m9 6 6 6-6 6"/>'), check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), whatsapp: svg('<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9.2 9.3c.3 2 1.6 3.4 3.6 4.1l1.1-1.1 1.8.8-.4 1.6c-3.4.2-6.6-3-6.4-6.4l1.6-.4.8 1.8z"/>'),
+        gear: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'), close: svg('<path d="m6 6 12 12M18 6 6 18"/>'), lock: svg('<rect x="5" y="10.500" width="14" height="10" rx="3"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3M12 14.500v2"/>'), back: svg('<path d="m9 6 6 6-6 6"/>'), check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), whatsapp: svg('<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9.2 9.3c.3 2 1.6 3.4 3.6 4.1l1.1-1.1 1.8.8-.4 1.6c-3.4.2-6.6-3-6.4-6.4l1.6-.4.8 1.8z"/>'),
         globe: svg('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5M12 3.5C9.6 5.9 8.5 8.8 8.5 12s1.1 6.1 3.5 8.5"/>') };
     const HEADS = window.VB_AVATARS || {}, NAMES = Object.keys(HEADS);
     const headOf = id => { const saved = get(FACE, {})[id]; if (HEADS[saved]) return saved; let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return NAMES[h % NAMES.length]; };
@@ -46,10 +53,10 @@
     const STAR = 'M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z', star = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}" fill="currentColor"/></svg>`;
 
     // ---- State ----
-    const S = { child: null, tab: 'home', apps: [], banks: new Map(), preview: false, offline: false, uid: '', range: 'days', pick: null, timer: 0 };
+    const S = { child: null, shut: '', stop: null, top: 0, tab: 'home', apps: [], banks: new Map(), preview: false, offline: false, uid: '', range: 'days', pick: null, timer: 0 };
     const first = () => String(S.child?.name || '').trim().split(/\s+/)[0] || '', shown = () => !S.child?.family?.off;
     const appInfo = id => S.apps.find(a => a.id === id), appName = a => W(a.name, a.en || A.APPS.find(x => x.id === a.id)?.en || a.name);
-    const mine = () => S.apps.filter(a => (S.child?.apps || []).includes(a.id)), ended = c => !!c?.until && Date.parse(c.until) < Date.now();
+    const mine = () => S.apps.filter(a => (S.child?.apps || []).includes(a.id)), locked = () => S.apps.filter(a => (S.child?.locked || []).includes(a.id) && !(S.child?.apps || []).includes(a.id)), ended = c => !!c?.until && Date.parse(c.until) < Date.now();
 
     // ---- What this phone saved while the child practised (the apps' own records on this site) ----
     const groups = () => S.preview || !S.child ? [] : A.of(S.child.name).filter(g => (S.child.apps || []).includes(g.app.id));
@@ -85,35 +92,34 @@
     const by = (list, state) => list.filter(g => g.state === state), newest = list => by(list, 'done').sort((a, b) => String(b.on).localeCompare(String(a.on)));
     async function loadBanks() { await Promise.all(groups().map(async g => { if (!S.banks.has(g.app.id)) { const b = await A.bank(g.app); if (b) S.banks.set(g.app.id, b); } })); }
 
-    // ---- Sign-in: the name and the number, nothing else ----
-    function door(message = '', link = null) {
+    // ---- Sign-in: the private link does it; there is nothing to type ----
+    async function enter(link) {
+        page('board'); document.title = W('لوحة طفلي', 'My child’s board');
+        app.innerHTML = `<header class="top"><img src="assets/logo.webp" width="58" height="58" alt=""><h1 role="status">${W('أهلاً وسهلاً!', 'Welcome!')}<small>${W('نفتح لوحة طفلكم…', 'Opening your child’s board…')}</small></h1></header><main>${SuiteMotion.bones(1, true)}${SuiteMotion.bones(2, true)}</main>`;
+        try {
+            if (await Clinic.owner()) { const child = await Clinic.find(link); if (!child) throw Object.assign(Error(), { code: 'refused' }); return await show(child, true); }
+            const child = await Clinic.join(link); put(KEY, link); remember(child); S.uid = await Clinic.uid(); await show(child);
+        } catch (error) {
+            const refused = String(error?.code || '') === 'refused';
+            // An older link on a phone that is already signed in: the board opens as it is; the database decides.
+            if (refused && get(ENTRY)?.mode === 'parent') return boot();
+            door(refused ? W('هذا الرابط لا يفتح الآن: ربما أُقفل أو أُرسل لكم رابط أحدث. راسلوا أحمد غانم.', 'This link does not open now: it may be locked, or you were sent a newer one. Please write to Ahmad Ghanem.')
+                : navigator.onLine ? W('تعذّر الاتصال. أعيدوا المحاولة.', 'Could not connect. Please try again.') : W('تحتاجون إلى الإنترنت لأول دخول. سيُفتح وحده عند عودته.', 'The first sign-in needs the internet. It opens by itself when you are online.'), link);
+            if (!refused) addEventListener('online', () => { if (document.body.className === 'door') enter(link); }, { once: true });
+        }
+    }
+    function door(message = '', link = '') {
         document.title = W('لوحة طفلي', 'My child’s board'); page('door');
-        app.innerHTML = `<main class="door"><form novalidate><img src="assets/logo.webp" width="116" height="116" alt=""><h1>${W('لوحة طفلي', 'My child’s board')}</h1><p class="hello">${W('أهلاً وسهلاً! اكتبوا اسم الطفل ورقمه كما وصلكم.', 'Welcome! Type the child’s name and number as they were sent to you.')}</p>
-            <input name="name" autocomplete="off" maxlength="60" dir="auto" placeholder="${W('اسم الطفل', 'Child’s name')}" aria-label="${W('اسم الطفل', 'Child’s name')}"><input name="number" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="${W('رقم الطفل', 'Child number')}" aria-label="${W('رقم الطفل', 'Child number')}">
-            <button type="submit" class="main">${W('دخول', 'Sign in')}</button><p class="error" role="alert">${esc(message)}</p></form><button type="button" class="text" data-lang>${W('English', 'العربية')}</button></main>`;
-        const form = app.querySelector('form'), alert = form.querySelector('.error'), go = form.querySelector('.main'), number = form.number;
+        app.innerHTML = `<main class="door"><form novalidate><img src="assets/logo.webp" width="116" height="116" alt=""><h1>${W('لوحة طفلي', 'My child’s board')}</h1><p class="hello">${W('افتحوا الرابط الذي أرسله أحمد غانم، فتُفتح اللوحة وحدها.', 'Open the link Ahmad Ghanem sent you, and the board opens by itself.')}</p>
+            <input name="link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="300" placeholder="${W('أو ألصقوا الرابط هنا', 'Or paste the link here')}" aria-label="${W('الرابط الذي أرسله أحمد غانم', 'The link Ahmad Ghanem sent')}" value="${esc(link)}">
+            <button type="submit" class="main">${W('دخول', 'Sign in')}</button><p class="error" role="alert">${esc(message)}</p><a class="text" href="https://wa.me/${PHONE}" target="_blank" rel="noopener">${W('مراسلة أحمد غانم', 'Write to Ahmad Ghanem')}</a></form><button type="button" class="text" data-lang>${W('English', 'العربية')}</button></main>`;
+        const form = app.querySelector('form'), alert = form.querySelector('.error');
         // The therapist's own way back to the launcher with every app: typed, never shown.
-        number.oninput = () => { if (digits(number.value) === '013') { put(ENTRY, { mode: 'therapist' }); boot(); return; } const d = digits(number.value).slice(0, 6); number.value = d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; };
-        form.onsubmit = async event => {
-            event.preventDefault(); alert.textContent = '';
-            const name = form.name.value.trim(), code = digits(number.value);
-            if (!name) { alert.textContent = W('اكتبوا اسم الطفل.', 'Type the child’s name.'); form.name.focus(); return; }
-            if (!validCode(code)) { alert.textContent = W('تحققوا من الرقم: ستة أرقام كما وصلتكم.', 'Check the number: six digits, as sent to you.'); number.focus(); return; }
-            if (!navigator.onLine) { alert.textContent = W('تحتاجون إلى الإنترنت لأول دخول.', 'The first sign-in needs the internet.'); return; }
-            go.disabled = true; go.textContent = W('جارٍ الدخول…', 'Signing in…');
-            try {
-                if (await Clinic.owner()) { const child = await Clinic.find(name, code); if (!child) throw Object.assign(Error(), { code: 'wrong' }); return show(child, true); }
-                const child = await Clinic.join(name, code); remember(child); S.uid = await Clinic.uid(); show(child);
-            } catch (error) {
-                const code = String(error?.code || '');
-                alert.textContent = code === 'wrong' ? W('الاسم أو الرقم غير صحيح.', 'The name or the number is not right.') : code === 'other' ? W('هذا الهاتف مرتبط بطفل آخر. راسلوا أحمد غانم للمساعدة.', 'This phone is linked to another child. Please write to Ahmad Ghanem.') : W('تعذّر الاتصال. تحققوا من الإنترنت وأعيدوا المحاولة.', 'Could not connect. Check the internet and try again.');
-                go.disabled = false; go.textContent = W('دخول', 'Sign in');
-            }
-        };
-        if (link) { form.name.value = link.name; number.value = link.code.slice(0, 3) + '-' + link.code.slice(3); form.requestSubmit(); }
+        form.link.oninput = () => { if (form.link.value.trim() === '013') { put(ENTRY, { mode: 'therapist' }); boot(); } };
+        form.onsubmit = event => { event.preventDefault(); const key = keyIn(form.link.value); if (!key) { alert.textContent = W('ألصقوا الرابط كاملاً كما وصلكم.', 'Paste the whole link as it was sent to you.'); form.link.focus(); return; } enter(key); };
     }
     // The sign-in every app reads. Boy or girl, date of birth and version come from the clinic board and reach the apps here.
-    const entryOf = ({ id, name, code, apps = [], until = null, gender = '', birth = '', group = '' }) => ({ mode: 'parent', child: { id, name, code, apps, until, gender, birth, group } });
+    const entryOf = ({ id, name, code, apps = [], locked = [], paused = false, until = null, gender = '', birth = '', group = '' }) => ({ mode: 'parent', child: { id, name, code, apps, locked, paused: !!paused, until, gender, birth, group } });
     function remember(child) {
         const entry = entryOf(child), { name, gender, birth, group } = entry.child;
         put(ENTRY, entry); put(CACHE, { id: child.id, uid: S.uid, doc: child }); put(WHO, { [child.id]: { name, gender, birth, group } });
@@ -123,42 +129,51 @@
     const TABS = () => [['home', W('الرئيسية', 'Home'), I.home], ...(shown() ? [['goals', W('الأهداف', 'Goals'), I.goals], ['plan', W('الخطة', 'Plan'), I.plan]] : []), ['time', W('الوقت', 'Time'), I.time], ['share', W('رسائل', 'Messages'), I.share]];
     function page(kind) { document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; document.body.className = kind; }
     async function show(child, preview = false) {
-        S.child = child; S.preview = preview; S.tab = 'home'; if (preview) S.apps = await appList();
-        draw(); if (!preview) { put(LINK, null); localStorage.removeItem(LINK); sendNotes(); }
+        S.child = child; S.preview = preview; S.tab = 'home'; S.shut = ''; if (preview) S.apps = await appList(); else history.replaceState(null, '', address('home'));
+        draw(); if (!preview) { localStorage.removeItem(LINK); follow(); sendNotes(); }
         await loadBanks(); draw();
     }
-    // The newest details from the clinic: apps, end date, goals. The board opens at once from what the phone remembers.
+    // What the therapist changes shows by itself: apps, locks, end date, goals. The board opens at once from what the phone remembers.
+    async function took(child) {
+        S.offline = false; if (!child || child.removed) return door(W('لم يعد هذا الحساب موجوداً. راسلوا أحمد غانم.', 'This account no longer exists. Please write to Ahmad Ghanem.'));
+        const was = S.child, wasShut = S.shut, same = JSON.stringify(child) === JSON.stringify(was); S.child = child; remember(child);
+        if (child.paused || ended(child)) return shut(child.paused ? 'paused' : 'ended');
+        S.shut = ''; const now = frame?.dataset.app;
+        if (now && !(child.apps || []).includes(now)) { await closeFrame(true); lockedSheet(now); }
+        if (!same || wasShut || document.body.className !== 'board') { await loadBanks(); if (!frame) draw(); }
+        const fresh = wasShut ? [] : (child.apps || []).filter(id => !(was?.apps || []).includes(id) && appInfo(id)); if (fresh.length && !frame) SuiteMotion.say(W(`تطبيق جديد: ${appName(appInfo(fresh[0]))}`, `A new app: ${appName(appInfo(fresh[0]))}`));
+        sendNotes();
+    }
+    function refused(error) {
+        if (!String(error?.code || '').includes('permission')) { S.offline = true; if (!frame && !S.shut && document.body.className === 'board') draw(); return; }
+        const entry = get(ENTRY); if (entry?.mode === 'parent') { entry.child.refused = true; put(ENTRY, entry); }
+        shut(ended(S.child) && !S.child.paused ? 'ended' : 'paused');
+    }
+    function follow() { S.stop?.(); if (S.preview || !S.child) return; S.stop = Clinic.watch(S.child.id, child => { Clinic.uid().then(id => { S.uid = id; }).catch(() => {}); took(child); }, error => { S.stop = null; refused(error); }); }
     async function refresh() {
-        if (S.preview || !S.child) return;
-        try {
-            S.uid = await Clinic.uid(); const child = await Clinic.child(S.child.id); S.offline = false;
-            if (!child || child.removed) return door(W('لم يعد هذا الحساب موجوداً. راسلوا أحمد غانم.', 'This account no longer exists. Please write to Ahmad Ghanem.'));
-            const same = JSON.stringify(child) === JSON.stringify(S.child); S.child = child; remember(child);
-            if (!same) { await loadBanks(); if (!frame) draw(); }
-            sendNotes();
-        } catch (error) {
-            const code = String(error?.code || '');
-            if (!code.includes('permission')) { S.offline = true; if (!frame) draw(); return; }
-            if (ended(S.child)) { closeFrame(); return over(); }
-            localStorage.removeItem(ENTRY); closeFrame(); door(W('اكتبوا الاسم والرقم مرة أخرى.', 'Please type the name and the number again.'));
-        }
+        if (S.preview || !S.child) return; if (!S.stop) follow();
+        try { S.uid = await Clinic.uid(); await took(await Clinic.child(S.child.id)); } catch (error) { refused(error); }
     }
-    function over() {
-        page('door');
-        app.innerHTML = `<main class="door"><div class="ended"><span class="face">${face(headOf(S.child.id))}</span><h1>${W(`انتهت مدة لوحة ${esc(first())}`, `${esc(first())}’s board has ended`)}</h1><p class="hello">${W('راسلوا أحمد غانم لتجديدها. كل ما تدرّبتم عليه محفوظ.', 'Write to Ahmad Ghanem to renew it. Everything you practised is saved.')}</p><a class="main" href="https://wa.me/${PHONE}" target="_blank" rel="noopener">${W('واتساب', 'WhatsApp')}</a><button type="button" class="text" data-again>${W('إعادة المحاولة', 'Try again')}</button></div></main>`;
+    // «مقفلة الآن»: no form and no way in. It asks again by itself, and opens as soon as the therapist switches it on.
+    function shut(reason) {
+        closeFrame(); dialog.close(); if (S.shut === reason && document.body.className === 'door') return; S.shut = reason; page('door');
+        const [head, text] = reason === 'ended' ? [W(`انتهت مدة لوحة ${esc(first())}`, `${esc(first())}’s board has ended`), W('راسلوا أحمد غانم لتجديدها. كل ما تدرّبتم عليه محفوظ.', 'Write to Ahmad Ghanem to renew it. Everything you practised is saved.')]
+            : [W(`لوحة ${esc(first())} مقفلة الآن`, `${esc(first())}’s board is locked for now`), W('أقفلها أحمد غانم مؤقتاً. كل ما تدرّبتم عليه محفوظ، وستُفتح وحدها حين يعيد فتحها. إن وصلكم رابط جديد، فافتحوه.', 'Ahmad Ghanem has locked it for a while. Everything you practised is saved, and it opens by itself when it is turned on again. If you were sent a new link, open that one.')];
+        app.innerHTML = `<main class="door"><div class="ended"><span class="face shut">${face(headOf(S.child.id))}<i>${I.lock}</i></span><h1>${head}</h1><p class="hello">${text}</p><a class="main" href="https://wa.me/${PHONE}" target="_blank" rel="noopener">${W('واتساب', 'WhatsApp')}</a><button type="button" class="text" data-again>${W('إعادة المحاولة', 'Try again')}</button><p class="error" role="status"></p></div></main>`;
     }
+    setInterval(() => { if (S.shut && document.visibilityState === 'visible' && navigator.onLine) refresh(); }, 20000);
     const card = (cls, title, body, extra = '') => `<section class="card ${cls}">${title ? `<header><h2>${title}</h2>${extra}</header>` : ''}${body}</section>`;
     function draw() {
-        if (!S.child) return; if (!S.preview && ended(S.child)) return over();
+        if (!S.child) return; if (!S.preview && (S.child.paused || ended(S.child))) return shut(S.child.paused ? 'paused' : 'ended');
         const tabs = TABS(); if (!tabs.some(t => t[0] === S.tab)) S.tab = 'home';
         const keep = app.querySelector('main')?.scrollTop, list = goals(), days = minutes(), views = { home, goals: goalsView, plan: planView, time: timeView, share: shareView };
         document.title = W(`لوحة ${first()}`, `${first()}’s board`); page('board');
-        app.innerHTML = `${S.preview ? `<p class="preview">${W('معاينة: هكذا يرى الأهل لوحتهم وتطبيقاتهم. ما تتدرّب عليه داخل تطبيق يُحسب لك، لا للأهل.', 'Preview: this is how the parents see the board and the apps. Practice inside an app counts as yours, not theirs.')}</p>` : ''}
+        SuiteMotion.handoff(app, `${S.preview ? `<p class="preview">${W('معاينة: هكذا يرى الأهل لوحتهم وتطبيقاتهم. ما تتدرّب عليه داخل تطبيق يُحسب لك، لا للأهل.', 'Preview: this is how the parents see the board and the apps. Practice inside an app counts as yours, not theirs.')}</p>` : ''}
             <header class="top"><button type="button" class="face" data-heads aria-label="${W('تغيير الصورة', 'Change the picture')}" title="${W('تغيير الصورة', 'Change the picture')}">${face(headOf(S.child.id))}</button><h1>${W(`لوحة ${esc(first())}`, `${esc(first())}’s board`)}${S.child.until ? `<small>${W('صالحة حتى', 'Valid until')} ${date(S.child.until.slice(0, 10))}</small>` : ''}</h1><button type="button" class="icon" data-settings aria-label="${W('الإعدادات', 'Settings')}" title="${W('الإعدادات', 'Settings')}">${I.gear}</button></header>
             <nav class="tabs" aria-label="${W('أقسام اللوحة', 'Board sections')}">${tabs.map(([id, name, icon]) => `<a href="#${id === 'home' ? '' : id}" data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${icon}<span>${name}</span></a>`).join('')}</nav>
-            <main id="view" tabindex="-1">${S.offline ? `<p class="note">${W('لا يوجد اتصال. هذا آخر ما حُفظ على الهاتف.', 'You are offline. This is the last saved board.')}</p>` : ''}${views[S.tab](list, days)}</main>`;
+            <main id="view" tabindex="-1">${S.offline ? `<p class="note">${W('لا يوجد اتصال. هذا آخر ما حُفظ على الهاتف.', 'You are offline. This is the last saved board.')}</p>` : ''}${views[S.tab](list, days)}</main>`);
         if (keep) app.querySelector('main').scrollTop = keep;
-        if (S.tab === 'share') proudCard();
+        if (S.tab === 'share') proudCard(); if (S.tab === 'home') shuffle();
     }
     const stageRow = g => { const n = g.step || 1, word = [W('بدأنا', 'Started'), W('نتقدّم', 'Moving on'), W('اقتربنا', 'Nearly there')][n - 1]; return `<span class="stage" role="img" aria-label="${word}">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}<b>${word}</b></span>`; };
 
@@ -175,12 +190,19 @@
         return `${hello ? `<section class="card hello-card"><img src="assets/logo.webp" width="92" height="92" alt=""><div><h2>${W('أهلاً وسهلاً!', 'Welcome!')}</h2><p>${W(`أنا أحمد غانم، أخصائي النطق واللغة. سعيد بالعمل مع ${esc(first())}. هنا كل ما تحتاجونه للتدريب في البيت.`, `I am Ahmad Ghanem, speech and language therapist. I am happy to work with ${esc(first())}. Everything you need to practise at home is here.`)}</p><button type="button" class="soft" data-hello>${W('لنبدأ', 'Let’s start')}</button></div></section>` : ''}
             ${fresh.length && !hello ? `<section class="card win" aria-live="polite"><span class="medal">${star}</span><div><h2>${W('مبروك! هدف جديد تحقّق', 'Well done! A new goal achieved')}</h2><p dir="auto">${esc(fresh[0].text)}</p></div><div class="row"><button type="button" class="main" data-proud="${esc(fresh[0].id)}">${W('بطاقة للمشاركة', 'A card to share')}</button><button type="button" class="soft" data-seen>${W('حسناً', 'OK')}</button></div></section>` : ''}
             ${t ? `<section class="card today" style="--app:${esc(A.APPS.find(x => x.id === t.a.id)?.color || '#1f5e6d')}"><img src="${esc(t.a.icon)}" alt="" width="76" height="76"><div><small>${W('تدريب اليوم', 'Today’s practice')}</small><h2>${esc(appName(t.a))}</h2>${t.goal ? `<p dir="auto">${esc(t.goal.text)}</p>` : ''}</div><button type="button" class="main" data-open="${t.a.id}">${t.done ? W('نكمل', 'Continue') : W('لنبدأ', 'Start')}</button>${t.done ? `<p class="done-today">${I.check}<span>${W('تدرّبتم اليوم', 'Practised today')} ${span(t.done)}</span></p>` : ''}</section>` : `<p class="note">${W('لم تُفتح تطبيقات بعد. ستظهر هنا حين يفتحها أحمد غانم.', 'No apps yet. They show here when Ahmad Ghanem turns them on.')}</p>`}
-            ${recent ? card('from', W('للبيت، من أحمد غانم', 'For home, from Ahmad Ghanem'), `<p class="letter" dir="auto">${esc(note.text)}</p>`, `<small>${date(note.on)}</small>`) : ''}
-            ${mine().length ? card('apps', W('التطبيقات', 'Apps'), `<div class="grid">${mine().map(a => `<button type="button" class="tile" data-open="${a.id}"><img src="${esc(a.icon)}" alt="" width="72" height="72" decoding="async"><b>${esc(appName(a))}</b><small>${week.apps[a.id] ? `${brief(week.apps[a.id])} ${W('هذا الأسبوع', 'this week')}` : esc(W(a.about, ''))}</small></button>`).join('')}</div>`) : ''}
+            ${recent ? card('from', W('للبيت، من أحمد غانم', 'For home, from Ahmad Ghanem'), `<p class="letter" dir="auto">${esc(note.text)}</p><button type="button" class="heart" data-heart="${esc(note.at || note.on)}" aria-pressed="${!!hearts()[note.at || note.on]}" aria-label="${W('شكراً، قرأناها', 'Thank you, we read it')}" title="${W('شكراً، قرأناها', 'Thank you, we read it')}" ${S.preview ? 'disabled' : ''}>${SuiteMotion.heart()}</button>`, `<small>${date(note.on)}</small>`) : ''}
+            ${mine().length + locked().length ? card('apps', W('التطبيقات', 'Apps'), `<div class="grid">${mine().map(a => `<button type="button" class="tile" data-open="${a.id}"><img src="${esc(a.icon)}" alt="" width="72" height="72" decoding="async">${isNew(a.id) ? `<mark>${W('جديد', 'New')}</mark>` : ''}<b>${esc(appName(a))}</b><small>${week.apps[a.id] ? `${brief(week.apps[a.id])} ${W('هذا الأسبوع', 'this week')}` : esc(W(a.about, ''))}</small></button>`).join('')}${locked().map(a => `<button type="button" class="tile shut" data-locked="${a.id}"><span class="pic"><img src="${esc(a.icon)}" alt="" width="72" height="72" decoding="async"><i>${I.lock}</i></span><b>${esc(appName(a))}</b><small>${W('مقفل الآن', 'Locked for now')}</small></button>`).join('')}</div>`) : ''}
             ${card('week', W('آخر 7 أيام', 'Last 7 days'), `<div class="dots">${days.slice(-7).map(x => `<span class="${x.total ? 'on' : ''}" role="img" aria-label="${W(...DAYS[x.d.getDay()])}: ${span(x.total)}"><i>${x.total ? I.check : ''}</i><small>${W(...DAYS[x.d.getDay()])}</small></span>`).join('')}</div><p class="sumline">${week.total ? `${daysWord(week.days)} · ${span(week.total)}` : W('ابدؤوا بدقائق قليلة اليوم.', 'Start with a few minutes today.')}</p>`, `<a class="soft" href="#time" data-tab="time">${W('التفاصيل', 'Details')}</a>`)}
-            ${top && (hello || !fresh.length) ? card('proud', W('آخر إنجاز', 'Latest achievement'), `<div class="ach"><span class="medal">${star}</span><p dir="auto">${esc(top.text)}<small>${date(top.on)}</small></p></div><button type="button" class="soft" data-proud="${esc(top.id)}">${W('بطاقة للمشاركة', 'A card to share')}</button>`) : ''}
+            ${top && (hello || !fresh.length) ? card('proud', W('إنجازات', 'Achievements'), `<div class="pack">${pack(list)}</div><button type="button" class="soft" data-proud="${esc(newest(list)[S.top % Math.min(8, newest(list).length)].id)}">${W('بطاقة للمشاركة', 'A card to share')}</button>`, newest(list).length > 1 ? `<button type="button" class="icon" data-next-card aria-label="${W('الإنجاز التالي', 'Next achievement')}" title="${W('الإنجاز التالي', 'Next achievement')}">${I.back}</button>` : '') : ''}
             <section class="who" aria-label="${W('المعالج', 'Therapist')}"><p dir="ltr">SLP. AhmadGhanem<small>Speech-language therapist</small></p><a class="icon" href="https://wa.me/${PHONE}" target="_blank" rel="noopener" aria-label="${W('واتساب', 'WhatsApp')} +963 988 451 245" title="${W('واتساب', 'WhatsApp')}">${I.whatsapp}</a><a class="icon" href="${SITE}" target="_blank" rel="noopener" aria-label="${W('الموقع', 'Website')}" title="${W('الموقع', 'Website')}">${I.globe}</a></section>`;
     }
+    // The achievements as a pack of cards: the newest on top; a card thrown to either side goes to the back.
+    const pack = list => { const all = newest(list).slice(0, 8), at = i => all[(S.top + i) % all.length], one = (g, cls) => `<div class="ach ${cls}" ${cls ? 'aria-hidden="true"' : 'data-card'}><span class="medal">${star}</span><p dir="auto">${esc(g.text)}<small>${date(g.on)}</small></p></div>`; return (all.length > 1 ? one(at(1), 'under') : '') + one(at(0), ''); };
+    function shuffle() { const box = app.querySelector('.pack'); if (!box) return; const list = goals(), size = Math.min(8, newest(list).length); if (size < 2) return; const { go } = SuiteMotion.deck(box, { next: () => { S.top = (S.top + 1) % size; box.innerHTML = pack(list); const b = app.querySelector('.proud>[data-proud]'); if (b) b.dataset.proud = newest(list)[S.top].id; } }); app.querySelector('[data-next-card]').onclick = () => go(document.dir === 'rtl' ? 1 : -1); }
+    // An app the therapist turned on since this phone last saw the list; the mark goes once the app was opened.
+    function isNew(id) { if (S.preview) return false; const all = get(KNOWN, {}), seen = all[S.child.id]; if (!seen) { all[S.child.id] = [...(S.child.apps || [])]; put(KNOWN, all); return false; } return !seen.includes(id); }
+    function sawApp(id) { const all = get(KNOWN, {}); all[S.child.id] = [...new Set([...(all[S.child.id] || []), id])]; put(KNOWN, all); }
+    const hearts = () => get(HEARTS, {})[S.child.id] || {};
     // Goals achieved since the parents last looked (the last two weeks only, so a new phone does not celebrate old ones).
     function freshGoals(list) { if (S.preview) return []; const seen = new Set(get(SEEN, {})[S.child.id] || []), from = key(shift(noon(), -14)); return newest(list).filter(g => g.on >= from && !seen.has(g.id)); }
 
@@ -248,9 +270,9 @@
         if (S.preview || !S.child) return; const all = get(NOTES, {}), list = all[S.child.id] || [], day = key(noon()), waiting = list.some(n => !n.sent);
         if (!force && !waiting && get('family-opened-v1') === S.child.id + day) return;
         try {
-            await Clinic.save(S.child.id, { v: 1, name: S.child.name, opened: new Date().toISOString(), notes: list.slice(-60).map(({ id, at, mood, text }) => ({ id, at, mood, text })) });
+            await Clinic.save(S.child.id, { v: 1, name: S.child.name, opened: new Date().toISOString(), notes: list.slice(-60).map(({ id, at, mood, text }) => ({ id, at, mood, text })), hearts: hearts() });
             put('family-opened-v1', S.child.id + day);
-            if (waiting) { const now = get(NOTES, {}); (now[S.child.id] || []).forEach(n => { if (list.some(x => x.id === n.id)) n.sent = true; }); put(NOTES, now); if (S.tab === 'share' && !frame) draw(); }
+            if (waiting) { const now = get(NOTES, {}); (now[S.child.id] || []).forEach(n => { if (list.some(x => x.id === n.id)) n.sent = true; }); put(NOTES, now); if (!force && S.tab === 'share' && !frame) draw(); }
         } catch { /* offline: sent on the next visit */ }
     }
 
@@ -283,7 +305,7 @@
     // ---- An app, opened inside the board ----
     let frame = null;
     function openApp(id) {
-        const a = appInfo(id); if (!a || frame) return;
+        const a = appInfo(id); if (!a || frame) return; if (!(S.child.apps || []).includes(id)) return lockedSheet(id); if (!S.preview) sawApp(id);
         if (new URL(a.url, location.href).origin !== location.origin) { open(a.url, '_blank', 'noopener'); return; }
         if (S.preview) try { sessionStorage.setItem(VIEW, JSON.stringify(entryOf(S.child))); } catch { return; }
         frame = document.createElement('div'); frame.className = 'frame'; frame.dataset.app = id;
@@ -293,24 +315,25 @@
         const cover = frame.querySelector('.cover'), away = () => { cover.classList.add('gone'); setTimeout(() => cover.remove(), 320); }; let calm = 0;
         frame.querySelector('iframe').addEventListener('load', () => { clearTimeout(calm); calm = setTimeout(() => { let again = false; try { again = !!sessionStorage.getItem('speech-entry-reloaded'); } catch { /* private mode */ } if (!again) away(); }, 260); });
         setTimeout(away, 7000);
-        document.body.append(frame); app.inert = true; history.pushState({ app: id }, '', '#app=' + id); frame.querySelector('button').focus();
+        document.body.append(frame); app.inert = true; history.pushState({ app: id }, '', address('app=' + id)); frame.querySelector('button').focus();
     }
+    function lockedSheet(id) { const a = appInfo(id); if (!a) return; sheet(W(`${esc(appName(a))}: مقفل الآن`, `${esc(appName(a))}: locked for now`), `<div class="lockbox"><span class="pic"><img src="${esc(a.icon)}" alt="" width="96" height="96"><i>${I.lock}</i></span><p>${W('سيفتحه أحمد غانم حين يحين وقته في خطة طفلكم. باقي التطبيقات تعمل.', 'Ahmad Ghanem will open it when its time comes in your child’s plan. The other apps work.')}</p><a class="soft" href="https://wa.me/${PHONE}" target="_blank" rel="noopener">${W('مراسلة أحمد غانم', 'Write to Ahmad Ghanem')}</a></div>`); }
     const leaveView = () => { try { sessionStorage.removeItem(VIEW); } catch { /* private mode */ } };
     async function closeFrame(back = false) {
         if (!frame) return; const box = frame; frame = null; app.inert = false;
-        if (back && history.state?.app) history.replaceState(null, '', location.pathname + location.search + (S.tab === 'home' ? '' : '#' + S.tab));
+        if (back && history.state?.app) history.replaceState(null, '', address(S.tab));
         const opener = box.dataset.app; box.classList.add('leaving');
         // Let the app send what was just practised, but never keep the parents waiting.
         try { const w = box.querySelector('iframe').contentWindow; w.document.querySelectorAll('audio,video').forEach(m => m.pause()); await Promise.race([w.SpeechSync?.run?.(), new Promise(r => setTimeout(r, 1200))]); } catch { /* the app did not load */ }
-        box.remove(); leaveView(); await loadBanks(); draw(); app.querySelector(`[data-open="${opener}"]`)?.focus();
+        box.remove(); leaveView(); if (S.shut) return; await loadBanks(); if (S.shut) return; draw(); app.querySelector(`[data-open="${opener}"]`)?.focus();
     }
 
     // ---- Settings: the head, the language, the phone's home screen ----
     const dialog = document.getElementById('dialog'); let install = null;
-    function sheet(title, body) { dialog.innerHTML = `<header><h2 id="dialog-title">${title}</h2><button type="button" class="icon" data-close aria-label="${W('إغلاق', 'Close')}" title="${W('إغلاق', 'Close')}">${I.close}</button></header>${body}`; if (!dialog.open) dialog.showModal(); }
+    function sheet(title, body) { dialog.innerHTML = `<header><h2 id="dialog-title" tabindex="-1" autofocus>${title}</h2><button type="button" class="icon" data-close aria-label="${W('إغلاق', 'Close')}" title="${W('إغلاق', 'Close')}">${I.close}</button></header>${body}`; if (!dialog.open) dialog.showModal(); }
     function settings() {
-        const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), on = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-        sheet(W('الإعدادات', 'Settings'), `<dl><div><dt>${W('الاسم', 'Name')}</dt><dd>${esc(S.child.name)}</dd></div><div><dt>${W('الرقم', 'Number')}</dt><dd><bdi dir="ltr">${esc(String(S.child.code || '').replace(/^(\d{3})(\d{3})$/, '$1-$2'))}</bdi></dd></div>${S.child.until ? `<div><dt>${W('صالحة حتى', 'Valid until')}</dt><dd>${date(S.child.until.slice(0, 10))}</dd></div>` : ''}</dl>
+        const ios = IOS, on = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+        sheet(W('الإعدادات', 'Settings'), `<dl><div><dt>${W('الاسم', 'Name')}</dt><dd>${esc(S.child.name)}</dd></div>${S.child.until ? `<div><dt>${W('صالحة حتى', 'Valid until')}</dt><dd>${date(S.child.until.slice(0, 10))}</dd></div>` : ''}</dl>
             <h3>${W('اللغة', 'Language')}</h3><div class="seg" role="group" aria-label="${W('اللغة', 'Language')}"><button type="button" data-to="ar" aria-pressed="${lang === 'ar'}" lang="ar">العربية</button><button type="button" data-to="en" aria-pressed="${lang === 'en'}" lang="en">English</button></div>
             ${on ? '' : `<h3>${W('اللوحة على شاشة الهاتف', 'The board on your home screen')}</h3>${install ? `<button type="button" class="soft" data-install>${W('تثبيت', 'Install')}</button>` : `<p>${ios ? W('اضغطوا زر المشاركة في المتصفح، ثم «إضافة إلى الشاشة الرئيسية».', 'Tap the browser’s share button, then “Add to Home Screen”.') : W('من قائمة المتصفح اختاروا «إضافة إلى الشاشة الرئيسية».', 'In the browser menu choose “Add to Home screen”.')}</p>`}`}`);
     }
@@ -323,7 +346,7 @@
     }
 
     // ---- Taps ----
-    function go(tab) { S.tab = tab; S.pick = null; const url = location.pathname + location.search + (tab === 'home' ? '' : '#' + tab); if (location.hash.slice(1) !== (tab === 'home' ? '' : tab)) history.pushState(null, '', url); draw(); scrollTo(0, 0); document.getElementById('view')?.focus({ preventScroll: true }); }
+    function go(tab) { S.tab = tab; S.pick = null; if (tabIn() !== (tab === 'home' ? '' : tab)) history.pushState(null, '', address(tab)); draw(); scrollTo(0, 0); document.getElementById('view')?.focus({ preventScroll: true }); }
     function setLang(to) { lang = to === 'en' ? 'en' : 'ar'; put(LANG, lang); }
     document.addEventListener('click', event => {
         const t = event.target.closest('button,a'); if (!t) return; const d = t.dataset;
@@ -331,7 +354,9 @@
         if (d.tab) { event.preventDefault(); return go(d.tab); }
         if (d.open) return openApp(d.open);
         if ('lang' in d) { setLang(lang === 'ar' ? 'en' : 'ar'); return door(); }
-        if ('again' in d) { t.disabled = true; return refresh().then(() => { if (!ended(S.child)) draw(); else t.disabled = false; }); }
+        if ('again' in d) { t.disabled = true; return refresh().then(() => { if (!t.isConnected) return; t.disabled = false; app.querySelector('.ended .error').textContent = navigator.onLine ? W('ما زالت مقفلة.', 'It is still locked.') : W('لا يوجد اتصال بالإنترنت.', 'No internet connection.'); }); }
+        if (d.locked) return lockedSheet(d.locked);
+        if (d.heart) { if (S.preview) return; const all = get(HEARTS, {}), on = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', String(on)); const list = all[S.child.id] ||= {}; if (on) list[d.heart] = new Date().toISOString(); else delete list[d.heart]; put(HEARTS, all); return void sendNotes(true); }
         if ('settings' in d) return settings(); if ('heads' in d) return heads(); if ('close' in d) return dialog.close();
         if (d.to) { setLang(d.to); draw(); return settings(); }
         if (d.head) { const all = get(FACE, {}); all[S.child.id] = d.head; put(FACE, all); dialog.close(); return draw(); }
@@ -346,32 +371,42 @@
     document.addEventListener('submit', async event => {
         const form = event.target.closest('[data-note]'); if (!form) return; event.preventDefault(); if (S.preview) return;
         const mood = form.mood.value || '', text = form.text.value.trim(); if (!mood && !text) { form.querySelector('.error').textContent = W('اختاروا كيف كان التدريب، أو اكتبوا رسالة.', 'Choose how practice went, or write a message.'); return; }
-        const all = get(NOTES, {}); (all[S.child.id] ||= []).push({ id: Date.now().toString(36), at: new Date().toISOString(), mood, text, sent: false }); put(NOTES, all); draw(); await sendNotes(true); draw();
+        const all = get(NOTES, {}); (all[S.child.id] ||= []).push({ id: Date.now().toString(36), at: new Date().toISOString(), mood, text, sent: false }); put(NOTES, all);
+        // Kept on the phone first; the ring turns into a check once it reached the therapist (offline: it goes later).
+        await SuiteMotion.busy(form.querySelector('.main'), () => sendNotes(true), navigator.onLine ? W('أُرسلت', 'Sent') : W('تُرسل عند عودة الإنترنت', 'Will be sent when you are online')); if (S.tab === 'share' && !S.shut) draw();
     });
     dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-    addEventListener('popstate', () => { const h = location.hash.slice(1); if (frame && !h.startsWith('app=')) return void closeFrame(); if (S.child && !h.startsWith('app=') && !frame) { S.tab = h || 'home'; draw(); } });
+    addEventListener('popstate', () => { const h = tabIn(); if (S.shut) return; if (frame && !h.startsWith('app=')) return void closeFrame(); if (S.child && !h.startsWith('app=') && !frame) { S.tab = h || 'home'; draw(); } });
     addEventListener('beforeinstallprompt', event => { event.preventDefault(); install = event; });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.className === 'board') refresh(); });
-    addEventListener('online', () => { if (document.body.className === 'board') refresh(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (document.body.className === 'board' || S.shut)) refresh(); });
+    addEventListener('online', () => { if (document.body.className === 'board' || S.shut) refresh(); });
 
     addEventListener('pagehide', leaveView);
     const appList = async () => { try { return await (await fetch('apps.json')).json(); } catch { return []; } };
     async function boot() {
         leaveView(); S.apps = await appList();
-        const hash = new URLSearchParams(location.hash.slice(1)), preview = hash.get('preview'); let link = null;
+        const hash = new URLSearchParams(location.hash.slice(1)), preview = hash.get('preview');
         if (preview) {
             try { if (await Clinic.owner()) { const child = await Clinic.child(preview); if (child) return show(child, true); } } catch { /* no connection */ }
             return door(W('للمعاينة: سجّل الدخول إلى لوحة العيادة على هذا الجهاز أولاً.', 'To preview: sign in to the clinic board on this device first.'));
         }
-        if (/^\d{6}$/.test(hash.get('c') || '') && hash.get('n')) { link = { code: hash.get('c'), name: hash.get('n').slice(0, 60) }; if (hash.get('l')) setLang(hash.get('l')); history.replaceState(null, '', location.pathname + location.search); }
+        if (hash.get('l')) setLang(hash.get('l'));
+        // A link sent before 26/12/2026 held the name and the number; it still opens on a phone that used it.
+        let key = keyIn(location.hash); if (!key && /^\d{6}$/.test(hash.get('c') || '') && hash.get('n')) key = await Clinic.oldKey(hash.get('n').slice(0, 60), hash.get('c'));
         const entry = get(ENTRY), saved = get(CACHE);
-        if (entry?.mode === 'therapist') return launcher();
+        if (entry?.mode === 'therapist') {
+            if (!key) return launcher();
+            try { if (await Clinic.owner()) { const child = await Clinic.find(key); if (child) return show(child, true); } } catch { /* no connection */ }
+            return door(W('هذا جهاز المعالج. افتح الرابط على هاتف الأهل، أو سجّل الدخول إلى لوحة العيادة لترى المعاينة.', 'This is the therapist’s device. Open the link on the parents’ phone, or sign in to the clinic board to see the preview.'));
+        }
+        if (key && (entry?.mode !== 'parent' || get(KEY) !== key)) { history.replaceState(null, '', location.pathname + location.search); return enter(key); }
         if (entry?.mode === 'parent' && entry.child) {
-            S.uid = saved?.uid || ''; const child = saved?.id === entry.child.id ? { ...saved.doc, ...entry.child } : entry.child, tab = location.hash.slice(1);
-            S.child = child; S.tab = tab.startsWith('app=') ? 'home' : tab || 'home'; if (tab.startsWith('app=')) history.replaceState(null, '', location.pathname + location.search);
+            S.uid = saved?.uid || ''; const child = saved?.id === entry.child.id ? { ...saved.doc, ...entry.child } : entry.child, tab = tabIn();
+            S.child = child; S.tab = tab.startsWith('app=') ? 'home' : tab || 'home'; history.replaceState(null, '', address(S.tab));
+            if (child.refused) { shut(ended(child) ? 'ended' : 'paused'); return refresh(); }
             draw(); loadBanks().then(() => { if (!frame && document.body.className === 'board') draw(); }); return refresh();
         }
-        door('', link || (get(LINK)?.code ? get(LINK) : null));
+        door();
     }
     boot();
     if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

@@ -6,14 +6,24 @@
 <meta name="theme-color" content="#eef4f5">
 <title>لوحة طفلي</title>
 <meta name="description" content="تطبيقات طفلكم وأهدافه وخطته ووقت التدريب في البيت، مع أحمد غانم.">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="same-origin">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="لوحة طفلي">
+<!-- iPhone and iPad: with a manifest, the home-screen icon would open its start page without the private link, signed out.
+     Without one, the icon opens the address as it is, with the link, and signs in by itself. -->
+<script>if(!/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){const l=document.createElement('link');l.rel='manifest';let t=false;try{t=JSON.parse(localStorage.getItem('speech-entry-v1'))?.mode==='therapist'}catch{}l.href=t?'manifest.webmanifest':'family.webmanifest';document.head.append(l)}</script>
+<link rel="icon" type="image/png" href="icons/family-192.png">
+<link rel="apple-touch-icon" href="icons/family-touch-icon.png">
+<link rel="stylesheet" href="assets/suite-motion.css">
 <link rel="stylesheet" href="assets/board.css">
 <script defer src="assets/avatars.js"></script>
 <script defer src="assets/home-tips.js"></script>
 <script defer src="assets/clinic.js"></script>
 <script defer src="assets/app-data.js"></script>
+<script defer src="assets/suite-motion.js"></script>
+<script defer src="assets/update-note.js"></script>
 <script defer src="assets/board.js"></script>
 </head>
 <body>
