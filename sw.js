@@ -1,12 +1,14 @@
-/* Offline worker for تطبيقاتي: the page and apps.json are network-first (so a new app shows at once), logos cache-first. */
-const CACHE = 'apps-v2', SHELL = ['./', 'index.html', 'apps.json', 'manifest.webmanifest', 'icons/icon-192.png'];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+/* Offline worker of the parents' board. The board's own files and the apps' goal files come from the network first, so
+   what the therapist changes shows at once, and from the saved copy when there is no connection. Logos: saved copy first. */
+const CACHE = 'apps-v3', SHELL = ['./', 'index.html', 'apps.json', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/board.css', 'assets/board.js', 'assets/clinic.js', 'assets/app-data.js', 'assets/avatars.js', 'assets/home-tips.js', 'assets/logo.webp', 'assets/fonts/cairo-arabic-wght-normal.woff2', 'assets/fonts/cairo-latin-wght-normal.woff2'];
+const fresh = url => new Request(url, { cache: 'no-cache' });
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(fresh))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => /^apps-v\d+$/.test(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url); if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  const shell = url.pathname.startsWith(new URL('./', location).pathname) && !/\.png$/.test(url.pathname);
   e.respondWith(caches.open(CACHE).then(async c => {
-    if (shell) { try { const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r; } catch { return (await c.match(e.request, { ignoreSearch: true })) || c.match('index.html'); } }
-    const hit = await c.match(e.request); if (hit) return hit; const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r;
+    const still = /\.(png|webp|woff2)$/.test(url.pathname), hit = still && await c.match(e.request); if (hit) return hit;
+    try { const r = await fetch(e.request.mode === 'navigate' ? e.request : fresh(e.request.url)); if (r.ok) c.put(e.request, r.clone()); return r; }
+    catch (error) { const saved = await c.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('index.html')); if (saved) return saved; throw error; }
   }));
 });

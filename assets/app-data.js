@@ -1,0 +1,310 @@
+/* App progress for the clinic board (moved from the tools reports page, 2026-12-21).
+ * Each app sends its saved child to the clinic database (records/{app}_{device}); apps on this same site also keep
+ * it in this browser. Both are read here, sessions from several devices are joined, and each app's own goal file
+ * (assets/intervention-goals.js in the app) gives the goals and their automatic percentages. Read-only: plans and
+ * ratings are changed inside the apps (therapist mode).
+ * Adding an app: one entry in APPS (id, names, colour, storage key, address, goal files, skills, read(child)). */
+(function (root) {
+    'use strict';
+    const SITE = 'https://hamada013.github.io/';
+    const sum = (list, field) => list.reduce((total, item) => total + (Number(item[field]) || 0), 0);
+    const skillsOf = (records, fallbackDomain) => {
+        const skills = {};
+        for (const record of records || []) {
+            const domain = record.domain || fallbackDomain; if (!domain || !(Number(record.total) > 0)) continue;
+            const skill = skills[domain] ||= { correct: 0, total: 0 }; skill.correct += Number(record.correct) || 0; skill.total += Number(record.total) || 0;
+        }
+        return skills;
+    };
+    // The two sound apps keep sessions per app (child.soundApps[app]); only tests have right/wrong answers.
+    function soundRead(child, app) {
+        const own = child.soundApps?.[app] || {};
+        return { level: child.level, plan: own.intervention || null, roadmap: own.details?.road || null,
+            sessions: (own.sessions || []).filter(s => !s.partial).map(s => ({ date: s.date, kind: s.kind, source: s.skill,
+                skills: s.kind === 'assessment' ? { [s.skill]: { correct: s.records.filter(r => r.correct).length, total: s.records.length } } : {}, raw: s })) };
+    }
+    const APPS = [
+        { id: 'voc', logo: SITE + 'vocabulary-builder/icons/icon-192.png', name: 'كلمة', color: '#0284c7', key: 'vocabulary-builder-v1', url: SITE + 'vocabulary-builder/', goals: SITE + 'vocabulary-builder/assets/intervention-goals.js',
+            skills: { receptive: 'الفهم', expressive: 'التعبير' },
+            sources: { workplace: 'مساحة العمل', test: 'اختبار الفهم', rapid: 'اختبار التسمية', matching: 'المطابقة', memory: 'الذاكرة', where: 'وين؟' },
+            read: child => ({ level: child.level, plan: child.intervention || null, roadmap: child.roadmap || null,
+                sessions: (child.sessions || []).filter(s => !s.partial).map(s => ({ date: s.date || s.started, kind: s.kind, source: s.source, skills: skillsOf(s.records, s.domain), raw: s })) }) },
+        { id: 'senb', logo: SITE + 'sentences-builder/assets/icons/icon-192.png', name: 'جملة', color: '#7c3aed', key: 'sentences-builder-v1', url: SITE + 'sentences-builder/', goals: SITE + 'sentences-builder/assets/intervention-goals.js',
+            skills: { receptive: 'فهم الجمل', expressive: 'التعبير بالجمل' },
+            sources: { workplace: 'لوحة الجمل', comprehension: 'اختبار الفهم', expressive: 'اختبار التعبير', game: 'البطاقة الناقصة', repetition: 'التكرار' },
+            read: child => ({ level: child.level || child.senb?.level, plan: child.senb?.intervention || null, roadmap: child.senb?.roadmap || null,
+                sessions: (child.senb?.sessions || []).filter(s => !s.partial).map(s => ({ date: s.date || s.startedAt, kind: s.kind, source: s.source || s.mode || s.activity, skills: skillsOf(s.records), raw: s })) }) },
+        { id: 'taffaha', logo: SITE + 'syllables-builder/assets/icons/icon-192.png', name: 'مقطع', color: '#059669', key: 'syllables-builder-v1', url: SITE + 'syllables-builder/', goals: SITE + 'syllables-builder/assets/intervention-goals.js',
+            skills: { picture: 'المقاطع والصورة', count: 'الصورة وعدد المقاطع' },
+            sources: { picture: 'المقاطع والصورة', count: 'الصورة وعدد المقاطع' },
+            // Answers are saved one by one; a session is the set of answers with the same session id.
+            read: child => {
+                const groups = new Map();
+                for (const attempt of child.taffaha?.attempts || []) {
+                    if (!attempt.completed) continue;
+                    const id = attempt.sessionId || attempt.date?.slice(0, 10);
+                    const session = groups.get(id) || { date: attempt.date, kind: 'assessment', source: attempt.mode, skills: {}, raw: { records: [] } };
+                    const skill = session.skills[attempt.mode] ||= { correct: 0, total: 0 };
+                    skill.total++; if (attempt.correct && attempt.firstTry) skill.correct++;
+                    session.raw.records.push({ key: attempt.wordId, domain: attempt.mode, correct: attempt.correct && attempt.firstTry ? 1 : 0, total: 1, count: attempt.count });
+                    groups.set(id, session);
+                }
+                return { level: child.level || child.taffaha?.level, plan: child.taffaha?.intervention || null, sessions: [...groups.values()] };
+            } },
+        { id: 'arabicsounds', logo: SITE + 'arabic-sounds/icons/icon-192.png', name: 'أصواتي العربية', color: '#d97706', key: 'arabicsounds-children-v1', url: SITE + 'arabic-sounds/', goals: SITE + 'arabic-sounds/assets/intervention-goals.js',
+            skills: { pair: 'تمييز أصوات الكلام', 'ling-detection': 'اكتشاف أصوات لينغ', 'ling-identification': 'التعرف على أصوات لينغ', matching: 'المطابقة', memory: 'الذاكرة' },
+            sources: { pair: 'تمييز أصوات الكلام', 'ling-detection': 'اكتشاف أصوات لينغ', 'ling-identification': 'التعرف على أصوات لينغ', matching: 'المطابقة', memory: 'الذاكرة' },
+            read: child => soundRead(child, 'arabicsounds') },
+        { id: 'auditory-rehabilitation', logo: SITE + 'non-speech-sounds-rehab/icons/icon-192.png', name: 'أصوات من حولي', color: '#0891b2', key: 'auditory-rehabilitation-children-v1', url: SITE + 'non-speech-sounds-rehab/', goals: SITE + 'non-speech-sounds-rehab/assets/intervention-goals.js',
+            skills: { detection: 'اكتشاف الصوت', discrimination: 'التمييز السمعي', identification: 'التعرف على الصوت', duration: 'طويل وقصير', memory: 'الذاكرة' },
+            sources: { detection: 'اكتشاف الصوت', discrimination: 'التمييز السمعي', identification: 'التعرف على الصوت', duration: 'طويل وقصير', memory: 'الذاكرة' },
+            read: child => soundRead(child, 'auditory-rehabilitation') },
+        { id: 'follow', logo: SITE + 'follow-direction/assets/icon-192.png', name: 'اتبع التعليمات', color: '#16a34a', key: 'follow-direction-children-v1', url: SITE + 'follow-direction/', goals: [SITE + 'follow-direction/assets/bank.js', SITE + 'follow-direction/assets/intervention-goals.js'],
+            skills: { one: 'حركة واحدة', objects: 'أشياء مألوفة', attributes: 'لون وحجم', quantity: 'واحد واثنان وثلاثة', function: 'استخدام الأشياء', space: 'المكان', two: 'حركتان بالترتيب', order: 'أشياء بالترتيب', play: 'خطوتان في اللعب', condition: 'إذا…', three: 'ثلاث خطوات' },
+            sources: { practice: 'التدريب', screen: 'الفرز' },
+            // Answers count when done without help; the plan is the therapist's intervention plan (goal bank in the app).
+            read: child => {
+                const skillOf = item => String(item || '').replace(/[-_]?\d+$/, '');
+                const sessions = (child.sessions || []).filter(s => s.ended).map(s => {
+                    const skills = {};
+                    for (const r of s.results || []) { if (r.outcome === 'skip') continue; const k = skills[skillOf(r.item)] ||= { correct: 0, total: 0 }; k.total++; if (r.outcome === 'independent') k.correct++; }
+                    return { date: s.finished || s.started, kind: s.mode === 'screen' ? 'assessment' : 'practice', source: s.mode, skills, raw: s };
+                });
+                return { level: null, plan: child.intervention || null, sessions };
+            } },
+        { id: 'aural', logo: SITE + 'aural-rehabilitation-/icons/icon-192.png', name: 'التأهيل السمعي', color: '#0369a1', key: 'aural-rehabilitation-children-v1', url: SITE + 'aural-rehabilitation-/', goals: [SITE + 'aural-rehabilitation-/assets/lessons.js', SITE + 'aural-rehabilitation-/assets/intervention-goals.js'],
+            skills: { 'b-routines': 'روتين اليوم', 'b-mess': 'الفوضى', 'b-move': 'يلّا نتحرّك', 'my-house': 'بيتي', 'my-kitchen': 'مطبخي', transport: 'مواصلات', buses: 'الباصات', animals: 'الحيوانات', pets: 'قطط وكلاب', body: 'جسمي', faces: 'وجوه ومشاعر', food: 'طعامنا', fruits: 'فواكه وخضار', zoo: 'حديقة الحيوان', monkeys: 'القرود', birds: 'الطيور', nature: 'الطبيعة', bugs: 'الحشرات', ocean: 'البحر', sharks: 'القرش والحوت', clothes: 'الملابس', hats: 'القبّعات والأحذية', colours: 'الألوان', shapes: 'الأشكال والأعداد', jobs: 'المهن', fire: 'رجال الإطفاء', family: 'عائلتي', hobbies: 'هواياتنا', tales: 'الحكايات الخيالية', pony: 'سامي يركب المهر', shop: 'سامي يتسوّق', picnic: 'سيران عند النهر', birthday: 'عيد ميلاد سامي' },
+            sources: { station: 'محطة' },
+            // Each station play is one entry in child.aural.log ({t, l: lesson, v: level, s: station, pct}).
+            read: child => {
+                const log = child.aural?.log || [], days = new Map();
+                for (const play of log) {
+                    const day = new Date(play.t).toISOString().slice(0, 10), session = days.get(day) || { date: new Date(play.t).toISOString(), kind: 'assessment', source: 'station', skills: {}, raw: { records: [] } };
+                    const skill = session.skills[play.l] ||= { correct: 0, total: 0 }; skill.total += 100; skill.correct += play.pct || 0;
+                    session.raw.records.push(play); days.set(day, session);
+                }
+                const played = [...new Set(log.map(play => `${play.l}.${play.v}`))];
+                return { level: null, plan: child.intervention || (played.length ? { goals: played.map(key => ({ prefix: key })) } : null), sessions: [...days.values()] };
+            } },
+        { id: 'articulation', logo: SITE + 'speech-sound-arctic-/icons/icon-192.png', name: 'تدريب النطق', color: '#e11d48', key: 'articulation-children-v1', url: SITE + 'speech-sound-arctic-/',
+            // The goal file reads the plan engine's patterns, so the engine runs first.
+            goals: [SITE + 'speech-sound-arctic-/assets/therapy.js', SITE + 'speech-sound-arctic-/assets/intervention-goals.js'],
+            skills: { syllables: 'المقاطع', words: 'الكلمات', phrases: 'العبارات', sentences: 'الجمل', stories: 'القصص', approaches: 'المناهج' },
+            sources: { syllables: 'المقاطع', words: 'الكلمات', phrases: 'العبارات', sentences: 'الجمل', stories: 'القصص', approaches: 'المناهج' },
+            // The app keeps a summary with each child (its assets/clinic.js): the therapist-graded sessions by part, and
+            // every sound by level for the table below. Home practice is shown apart and never counts here.
+            read: child => ({ level: null, plan: child.intervention || null, sessions: (child.summary?.sessions || []).map(s => ({ date: s.date, kind: 'assessment', source: s.part, skills: { [s.part]: { correct: s.percent ?? 0, total: 100 } }, raw: s })) }),
+            },
+        { id: 'english-artic', logo: SITE + 'English-speech-artic/icons/icon-192.png', name: 'Speech Sounds', color: '#0284c7', key: 'english-artic-children-v1', url: SITE + 'English-speech-artic/',
+            // English articulation (General American): the same plan engine and summary as تدريب النطق, sounds by id (p, th, s+C…).
+            goals: [SITE + 'English-speech-artic/assets/therapy.js', SITE + 'English-speech-artic/assets/intervention-goals.js'],
+            skills: { syllables: 'Syllables', words: 'Words', phrases: 'Phrases', sentences: 'Sentences', stories: 'Stories', approaches: 'Approaches' },
+            sources: { syllables: 'Syllables', words: 'Words', phrases: 'Phrases', sentences: 'Sentences', stories: 'Stories', approaches: 'Approaches' },
+            read: child => ({ level: null, plan: child.intervention || null, sessions: (child.summary?.sessions || []).map(s => ({ date: s.date, kind: 'assessment', source: s.part, skills: { [s.part]: { correct: s.percent ?? 0, total: 100 } }, raw: s })) }),
+            },
+        { id: 'bw', logo: SITE + 'before-the-word/icons/icon-192.png', name: 'قبل الكلمة', color: '#2f7d8c', key: 'before-word-children-v1', url: SITE + 'before-the-word/', goals: SITE + 'before-the-word/assets/intervention-goals.js',
+            // Prelinguistic skills: 16 sessions; sessions 1 and 16 are probe assessments (✓ 2, ◐ 1, ✗ 0).
+            skills: { A: 'الانتباه', B: 'اتباع الإشارة', C: 'المشاركة', D: 'التقليد', E: 'تبادل الأدوار', F: 'الإشارات', G: 'الأصوات' },
+            sources: { session: 'جلسة', assessment: 'تقييم' },
+            read: child => ({ level: null, plan: child.bw?.intervention || null, program: { sessions: child.bw?.sessions || {}, checks: child.bw?.checks || {} },
+                sessions: Object.values(child.bw?.sessions || {}).filter(s => s.date && !s.skipped).map(s => {
+                    const skills = {};
+                    if (s.probes) for (const [id, v] of Object.entries(s.probes)) { const k = skills[id[0]] ||= { correct: 0, total: 0 }; k.correct += v; k.total += 2; }
+                    for (const b of s.blocks || []) { const k = skills[b.skill] ||= { correct: 0, total: 0 }; for (const v of b.trials || []) { k.correct += v; k.total += 2; } }
+                    return { date: s.date, kind: s.probes ? 'assessment' : 'session', source: s.probes ? 'assessment' : 'session', skills, raw: s };
+                }) }) },
+        { id: 'fluency', logo: SITE + 'fluency-flow/assets/icons/icon-192.png', name: 'كلام وطلاقة', color: '#3d7a6a', key: 'fluency-children-v1', url: SITE + 'fluency-flow/kids.html', goals: SITE + 'fluency-flow/assets/kids/intervention-goals.js',
+            // Young children's mode: 16 sessions of smooth-speech games (✓ 2, ◐ 1, ✗ 0) and the parents' daily 0–9 rating.
+            skills: { B: 'التنفس', T: 'كلام السلحفاة', O: 'البداية السهلة', P: 'كلام سلس بالصور' },
+            sources: { session: 'جلسة', assessment: 'تقييم' },
+            read: child => ({ level: null, plan: child.ff?.intervention || null, program: { sessions: child.ff?.sessions || {}, checks: child.ff?.checks || {} },
+                sessions: Object.values(child.ff?.sessions || {}).filter(s => s.date && !s.skipped).map(s => {
+                    const skills = {};
+                    for (const b of s.blocks || []) { const k = skills[b.skill] ||= { correct: 0, total: 0 }; for (const v of b.trials || []) { k.correct += v; k.total += 2; } }
+                    return { date: s.date, kind: s.test ? 'assessment' : 'session', source: s.test ? 'assessment' : 'session', skills, raw: s };
+                }) }) },
+        { id: 'songs', logo: SITE + 'songs-builder/assets/icons/icon-192.png', name: 'يلا نغني', color: '#c026d3', key: 'songs-children-v1', url: SITE + 'songs-builder/', goals: SITE + 'songs-builder/assets/intervention-goals.js',
+            // Songs with picture cards. Where the song stops for a word, the word counts as right when the child gave it without
+            // a hint, with the card or aloud. Listening without stops is a session, not a test.
+            skills: { tap: 'الكلمة بالبطاقة', said: 'الكلمة بصوته' },
+            sources: { words: 'إكمال الكلمة', sing: 'الأغنية' },
+            read: child => ({ level: null, plan: child.intervention || null, sessions: (child.sessions || []).map(s => {
+                const skills = {}, words = s.records || [];
+                for (const r of words) { const k = skills[r.how === 'said' ? 'said' : 'tap'] ||= { correct: 0, total: 0 }; k.total++; if (r.outcome === 'independent') k.correct++; }
+                return { date: s.date, kind: words.length ? 'assessment' : 'practice', source: words.length ? 'words' : 'sing', by: s.by, skills, raw: s };
+            }) }) },
+    ];
+
+    // «كلام وطلاقة» has two versions. Teens and adults practise in the second one (fluency-flow/index.html): its own goals,
+    // practice days, and how easy talking felt that day, rated by the person (1 very easy … 5 very hard).
+    const FLUENCY = APPS.find(app => app.id === 'fluency'), OLDER = { ...FLUENCY, goalsId: 'fluency-older', url: SITE + 'fluency-flow/', goals: SITE + 'fluency-flow/assets/older-goals.js',
+        skills: { ...FLUENCY.skills, ease: 'سهولة الكلام في تقييمه لنفسه' }, sources: { ...FLUENCY.sources, practice: 'تدريب', self: 'تقييمه لكلامه' },
+        read: child => {
+            const o = child.ff?.older || {}, before = FLUENCY.read(child), ids = Object.keys(o.goals || {});
+            return { level: null, plan: ids.length ? { goals: ids.map(id => ({ id })) } : null,
+                sessions: [...before.sessions, ...(o.days || []).filter(d => d.n).map(d => ({ date: d.at, kind: 'practice', source: 'practice', by: d.by, skills: {}, raw: { id: 'older-' + d.day, ...d } })),
+                    ...(o.self || []).map(r => ({ date: new Date(r.at).toISOString(), kind: 'assessment', source: 'self', skills: { ease: { correct: 5 - r.value, total: 4 } }, raw: { id: 'self-' + r.at } }))] };
+        } };
+    const older = child => child?.group ? child.group !== 'child' : !!child?.birth && Date.now() - Date.parse(child.birth) >= 13 * 365.25 * 864e5;
+    /** The version of an app for one child of the clinic (its boy/girl and age are on the account card). */
+    const versionFor = (app, child) => app === FLUENCY && older(child) ? OLDER : app;
+    const versionOf = (app, saved) => app === FLUENCY && saved.ff?.older ? OLDER : app;
+
+    // English names (the Arabic ones above are what the apps show).
+    const EN = {
+        voc: ['Vocabulary Builder', { receptive: 'Understanding', expressive: 'Naming' }, { workplace: 'Workplace', test: 'Understanding test', rapid: 'Naming test', matching: 'Matching', memory: 'Memory', where: 'Where?' }],
+        senb: ['Sentence Builder', { receptive: 'Understanding sentences', expressive: 'Saying sentences' }, { workplace: 'Sentence board', comprehension: 'Understanding test', expressive: 'Expression test', game: 'Missing card', repetition: 'Repetition' }],
+        taffaha: ['Syllable Builder', { picture: 'Syllables and picture', count: 'Picture and syllable count' }, { picture: 'Syllables and picture', count: 'Picture and syllable count' }],
+        arabicsounds: ['My Arabic Sounds', { pair: 'Speech sound discrimination', 'ling-detection': 'Ling sounds: detection', 'ling-identification': 'Ling sounds: identification', matching: 'Matching', memory: 'Memory' }],
+        'auditory-rehabilitation': ['Sounds Around Me', { detection: 'Detection', discrimination: 'Discrimination', identification: 'Identification', duration: 'Long and short', memory: 'Memory' }],
+        follow: ['Follow Directions', { one: 'One action', objects: 'Familiar objects', attributes: 'Colour and size', quantity: 'One, two, three', function: 'Object use', space: 'Place', two: 'Two steps in order', order: 'Objects in order', play: 'Two steps in play', condition: 'If…', three: 'Three steps' }, { practice: 'Practice', screen: 'Screening' }],
+        aural: ['Aural Rehabilitation', {}, { station: 'Station' }],
+        articulation: ['Arabic Articulation', { syllables: 'Syllables', words: 'Words', phrases: 'Phrases', sentences: 'Sentences', stories: 'Stories', approaches: 'Approaches' }],
+        'english-artic': ['Speech Sounds', {}],
+        bw: ['Before the Word', { A: 'Attention', B: 'Following a point', C: 'Sharing', D: 'Imitation', E: 'Turn-taking', F: 'Gestures', G: 'Sounds' }, { session: 'Session', assessment: 'Assessment' }],
+        fluency: ['Speech and Fluency', { B: 'Breathing', T: 'Turtle talk', O: 'Easy start', P: 'Smooth speech with pictures' }, { session: 'Session', assessment: 'Assessment' }],
+        songs: ['Yalla Sing', { tap: 'Word with the card', said: 'Word aloud' }, { words: 'Finishing the word', sing: 'The song' }]
+    };
+    for (const app of APPS) { const [name, skills = {}, sources = {}] = EN[app.id] || []; app.en = name || app.name; app.skillsEn = skills; app.sourcesEn = sources; }
+    Object.assign(OLDER, { en: FLUENCY.en, skillsEn: { ...FLUENCY.skillsEn, ease: 'How easy talking felt (own rating)' }, sourcesEn: { ...FLUENCY.sourcesEn, practice: 'Practice', self: 'Own rating' } });
+
+    const normalizeName = name => String(name || '').normalize('NFKC').replace(/[\u064B-\u0670\u065F\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+    const sessionKey = s => { const r = s.raw; const id = r && typeof r === 'object' ? (r.id ?? r.started ?? r.startedAt ?? r.at ?? '') : ''; return `${id || ''}|${String(s.date || '').slice(0, 16)}|${s.source || ''}`; };
+    const readOne = (app, child) => { try { const r = app.read(child); r.sessions = r.sessions.filter(s => s.date).sort((a, b) => Date.parse(a.date) - Date.parse(b.date)); return r; } catch { return null; } };
+    // This browser's own app accounts (same site as the apps), by the child's name.
+    function local(name) {
+        const key = normalizeName(name), out = [];
+        for (const app of APPS) {
+            let data = null; try { data = JSON.parse(localStorage.getItem(app.key)); } catch { /* none */ }
+            for (const child of data?.children || []) {
+                if (!child?.id || child.role === 'admin' || data.deletedChildren?.[child.id] || normalizeName(child.name) !== key) continue;
+                const own = versionOf(app, child), r = readOne(own, child); if (r) out.push({ app: own, child, from: null, updated: '', ...r });
+            }
+        }
+        return out;
+    }
+    // Practice at home and in the clinic count together (2026-12-26): one child made of every device's saved answers, so the
+    // app's own rule (three sessions in a row at 80%, every station…) sees all of them. The rest stays as on the main device.
+    const LISTS = { voc: ['sessions'], senb: ['senb', 'sessions'], taffaha: ['taffaha', 'attempts'], follow: ['sessions'], songs: ['sessions'], aural: ['aural', 'log'],
+        arabicsounds: ['soundApps', 'arabicsounds', 'sessions'], 'auditory-rehabilitation': ['soundApps', 'auditory-rehabilitation', 'sessions'] };
+    const at = (child, path) => path.reduce((o, k) => o?.[k], child), when = x => x.t || Date.parse(x.finished || x.date || x.started || x.startedAt || 0) || 0;
+    function joined(main, accounts) {
+        const path = LISTS[main.app.id]; if (accounts.length < 2 || !path) return main.child;
+        const child = structuredClone(main.child), seen = new Set(), all = [];
+        for (const a of accounts) for (const x of at(a.child, path) || []) { const k = x.id ? `${x.id}|${when(x)}|${x.wordId || ''}` : `${when(x)}|${x.l || ''}${x.v || ''}${x.s || x.wordId || ''}`; if (!seen.has(k)) { seen.add(k); all.push(x); } }
+        let box = child; for (const k of path.slice(0, -1)) box = box[k] ||= {};
+        box[path.at(-1)] = all.sort((a, b) => when(a) - when(b));
+        // The aural app also keeps the best score of each station: the best of every device.
+        if (main.app.id === 'aural') for (const a of accounts) for (const [lesson, p] of Object.entries(a.child.aural?.progress || {})) {
+            const mine = (box.progress ||= {})[lesson] ||= {};
+            for (const field of ['best', 'pct', 'last']) for (const [k, v] of Object.entries(p[field] || {})) (mine[field] ||= {})[k] = Math.max(mine[field][k] || 0, v);
+            for (const [k, r] of Object.entries(p.rate || {})) if (!(mine.rate ||= {})[k] || mine.rate[k].t < r.t) mine.rate[k] = r;
+        }
+        return child;
+    }
+    // Goals a phone at home added by itself: shown once the child has practised them (goals() checks), unless the
+    // therapist took them out of the plan.
+    function homeGoals(main, others) {
+        const have = new Set((main.plan.goals || []).map(g => g.id)), out = new Set(main.plan.auto || []), list = [];
+        for (const a of others) for (const g of a.plan.goals) { const id = g.id || g.prefix; if (!id || have.has(id) || out.has(id)) continue; have.add(id); list.push(g); }
+        return list;
+    }
+    // Every app of one child: the database records plus this browser's accounts, joined per app.
+    function of(name, records = []) {
+        const list = [...local(name)];
+        for (const rec of records) {
+            const known = APPS.find(a => a.id === rec.app); if (!known || !rec.child) continue;
+            const app = versionOf(known, rec.child), r = readOne(app, rec.child); if (!r) continue;
+            const by = rec.child._by || {}; for (const s of r.sessions) s.by = by[sessionKey(s).split('|')[0]] || by[String(s.raw?.id ?? s.raw?.started ?? s.raw?.date ?? '')] || s.by || null;
+            list.push({ app, child: rec.child, from: { role: rec.role, name: rec.label }, updated: rec.updated || '', ...r });
+        }
+        const byApp = new Map();
+        for (const acc of list) {
+            const g = byApp.get(acc.app.id) || { app: acc.app, accounts: [], sessions: [], seen: new Set() };
+            g.accounts.push(acc); if (acc.app.goalsId) g.app = acc.app;
+            for (const s of acc.sessions) { const k = sessionKey(s); if (g.seen.has(k)) continue; g.seen.add(k); g.sessions.push({ ...s, by: s.by || acc.from?.role || 'therapist' }); }
+            byApp.set(acc.app.id, g);
+        }
+        return [...byApp.values()].map(g => {
+            g.sessions.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+            // The plan and level: the therapist's own plan first (a phone at home builds its own automatic plan, which must
+            // not replace it), else the one updated last (this browser's counts as newest).
+            const mine = a => a.from?.role !== 'parents', withPlan = g.accounts.filter(a => a.plan?.goals?.length).sort((a, b) => mine(b) - mine(a) || ((b.from ? b.updated : '9') > (a.from ? a.updated : '9') ? 1 : -1));
+            const main = withPlan[0] || g.accounts.find(mine) || g.accounts[0], plan = main.plan ? { ...main.plan, home: homeGoals(main, withPlan.slice(1)) } : null;
+            delete g.seen; return { ...g, plan, child: joined(main, g.accounts), level: main.level || null, tests: g.sessions.filter(s => s.kind === 'assessment') };
+        });
+    }
+    const percent = skill => skill?.total ? Math.round(skill.correct / skill.total * 100) : null;
+    const scoreOf = session => { const parts = Object.values(session.skills || {}); const total = sum(parts, 'total'); return total ? Math.round(sum(parts, 'correct') / total * 100) : null; };
+    // Each skill's % over the app's test days: { days: ['YYYY-MM-DD'…], lines: [[skill id, [{x, y}]]] }, x = index into days
+    // (tests of one skill on the same day count together).
+    const dayOf = d => { const t = new Date(d); return Number.isNaN(t.getTime()) ? String(d || '').slice(0, 10) : t.toISOString().slice(0, 10); };
+    function series(group) {
+        const days = [...new Set(group.tests.map(s => dayOf(s.date)))].sort(), sums = new Map();
+        for (const s of group.tests) for (const [id, skill] of Object.entries(s.skills || {})) {
+            if (!skill?.total) continue;
+            const key = id + '|' + dayOf(s.date), t = sums.get(key) || { id, x: days.indexOf(dayOf(s.date)), correct: 0, total: 0 };
+            t.correct += Number(skill.correct) || 0; t.total += Number(skill.total) || 0; sums.set(key, t);
+        }
+        const lines = new Map();
+        for (const t of [...sums.values()].sort((a, b) => a.x - b.x)) { if (!lines.has(t.id)) lines.set(t.id, []); lines.get(t.id).push({ x: t.x, y: Math.round(t.correct / t.total * 100) }); }
+        return { days, lines: [...lines] };
+    }
+    function totals(group) {
+        const skills = Object.fromEntries(Object.keys(group.app.skills).map(id => { const parts = group.tests.map(s => s.skills[id]).filter(Boolean); const total = sum(parts, 'total'); return [id, { correct: sum(parts, 'correct'), total, percent: total ? Math.round(sum(parts, 'correct') / total * 100) : null }]; }));
+        return { sessions: group.sessions.length, tests: group.tests.length, skills, last: group.sessions.at(-1)?.date || null };
+    }
+    // Goal banks: each app's own goal file(s), run in a sandbox once (needs the internet once).
+    const banks = new Map();
+    function bank(app) {
+        if (!app.goals) return Promise.resolve(null);
+        const id = app.goalsId || app.id;
+        if (!banks.has(id)) banks.set(id, Promise.all([].concat(app.goals).map(url => fetch(url).then(r => r.ok ? r.text() : Promise.reject(new Error(url))))).then(parts => parts.join(';\n'))
+            .then(code => { const sandbox = {}; new Function('globalThis', 'window', 'self', 'module', code)(sandbox, sandbox, sandbox, undefined); return sandbox.InterventionGoals || null; })
+            .catch(() => null));
+        return banks.get(id);
+    }
+    // A goal's value: the therapist's rating when newer than the last measured session, else the app's estimate.
+    // Without a plan, the app's ready plan for the child's level (سهل→بداية …) stands as a temporary plan.
+    function goals(b, plan, child, level) {
+        if (!b) return null;
+        let temporary = false;
+        if (!plan?.goals?.length) {
+            const ready = b.PLANS?.[{ easy: 0, moderate: 1, advanced: 2 }[level] ?? 0];
+            if (!ready?.goals?.length) return null;
+            plan = { goals: ready.goals.map(id => ({ id })) }; temporary = true;
+        }
+        const open = list => list.flatMap(goal => goal.prefix ? b.GOALS.flatMap(long => long.short).filter(item => item.id.startsWith(goal.prefix + '.')).map(item => ({ id: item.id })) : [goal]);
+        let estimates = {}; try { estimates = b.estimate?.(child) || {}; } catch { /* old data */ }
+        plan = { ...plan, goals: open(plan.goals) };
+        const have = new Set([...plan.goals.map(goal => goal.id), ...(plan.auto || [])]);
+        for (const goal of open(plan.home || [])) if (!have.has(goal.id) && estimates[goal.id]) { have.add(goal.id); plan.goals.push(goal); }
+        if (b.migrate) plan = { ...plan, goals: b.migrate(plan.goals).goals }; // كلمة renamed its goals on 2026-12-21
+        const rows = plan.goals.filter(goal => b.short(goal.id)).map(goal => {
+            const est = estimates[goal.id], manualAt = goal.history?.at?.(-1)?.date;
+            const manualFirst = goal.rating != null && (!est?.last || (manualAt && manualAt >= est.last));
+            const value = manualFirst ? goal.rating : est?.percent ?? goal.rating ?? null;
+            const long = b.short(goal.id).long;
+            return { id: goal.id, text: b.short(goal.id).text, long: long?.title || '', longId: long?.id || '', area: long?.area || '', percent: value, achieved: goal.achieved || est?.achieved || null, by: manualFirst ? 'therapist' : est ? 'app' : null };
+        });
+        const done = rows.filter(r => r.achieved), working = rows.filter(r => !r.achieved);
+        let next = []; try { next = (b.suggest?.(plan.goals.map(g => g.id), done.map(r => r.id)) || []).map(id => ({ id, text: b.short(id)?.text || id, long: b.short(id)?.long?.title || '', longId: b.short(id)?.long?.id || '', area: b.short(id)?.long?.area || '' })); } catch { /* none */ }
+        const measured = rows.filter(r => r.percent != null);
+        return { done, working, next, temporary, percent: measured.length ? Math.round(sum(measured, 'percent') / measured.length) : null };
+    }
+    // Minutes at home per phone: { phone: { app: [minutes per day] } }. A phone that was signed out and in again sends the
+    // same days under two numbers: when three days or more match, it is one phone and counts once.
+    function oncePerPhone(phones) {
+        const ids = Object.keys(phones);
+        for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+            const a = phones[ids[i]], b = phones[ids[j]]; if (!a || !b) continue;
+            let same = 0, other = 0;
+            for (const app of Object.keys(a)) a[app].forEach((m, k) => { const n = b[app]?.[k] || 0; if (m && n) { if (m === n) same++; else other++; } });
+            if (same < 3 || same <= other * 3) continue;
+            for (const app of Object.keys(b)) { const x = a[app] || [], y = b[app]; a[app] = Array.from({ length: Math.max(x.length, y.length) }, (_, k) => Math.max(x[k] || 0, y[k] || 0)); }
+            delete phones[ids[j]];
+        }
+        return phones;
+    }
+    root.FDApps = { APPS, versionFor, oncePerPhone, of, series, totals, bank, goals, percent, scoreOf, normalizeName };
+})(globalThis);
