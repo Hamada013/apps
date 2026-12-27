@@ -2,7 +2,7 @@
   { "id": "board", "name": "لوحتي", "en": "My Board", "about": "جدول الجلسة والنجوم", "url": "https://hamada013.github.io/my-board/", "icon": "https://hamada013.github.io/my-board/assets/icons/icon-192.png" },
   { "id": "voc", "name": "كلمة", "about": "المفاهيم والكلمات", "url": "https://hamada013.github.io/vocabulary-builder/", "icon": "https://hamada013.github.io/vocabulary-builder/icons/icon-192.png" },
   { "id": "senb", "name": "جملة", "about": "بناء الجمل", "url": "https://hamada013.github.io/sentences-builder/", "icon": "https://hamada013.github.io/sentences-builder/assets/icons/icon-192.png" },
-  { "id": "taffaha", "name": "مقطع", "about": "المقاطع", "url": "https://hamada013.github.io/syllables-builder/", "icon": "https://hamada013.github.io/syllables-builder/assets/icons/icon-192.png" },
+  { "id": "taffaha", "name": "مقطع", "about": "قطار الأصوات والمقاطع", "url": "https://hamada013.github.io/syllables-builder/", "icon": "https://hamada013.github.io/syllables-builder/assets/icons/icon-192.png" },
   { "id": "follow", "name": "اتبع التعليمات", "about": "فهم التعليمات", "url": "https://hamada013.github.io/follow-direction/", "icon": "https://hamada013.github.io/follow-direction/assets/icon-192.png" },
   { "id": "articulation", "name": "تدريب النطق", "about": "الأصوات والكلمات", "url": "https://hamada013.github.io/speech-sound-arctic-/", "icon": "https://hamada013.github.io/speech-sound-arctic-/icons/icon-192.png" },
   { "id": "arabicsounds", "name": "أصواتي العربية", "about": "أصوات الكلام", "url": "https://hamada013.github.io/arabic-sounds/", "icon": "https://hamada013.github.io/arabic-sounds/icons/icon-192.png" },
