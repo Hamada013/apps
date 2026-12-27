@@ -208,7 +208,7 @@
 
     // Goals being worked on now, by app, each with something to do at home.
     const tips = (area, n) => { const pool = window.HOME_TIPS[area] || window.HOME_TIPS.other; return [pool[n % pool.length], pool[(n + 1) % pool.length]].filter((x, i, all) => all.indexOf(x) === i); };
-    const areaOf = g => window.HOME_TIPS[g.area] ? g.area : ({ aural: 'hearing', arabicsounds: 'hearing', 'auditory-rehabilitation': 'hearing', voc: 'language', senb: 'language', follow: 'language', songs: 'language', bw: 'asd', taffaha: 'speech', articulation: 'speech', 'english-artic': 'speech', fluency: 'fluency' })[g.app] || 'other';
+    const areaOf = g => window.HOME_TIPS[g.area] ? g.area : ({ aural: 'hearing', arabicsounds: 'hearing', 'auditory-rehabilitation': 'hearing', voc: 'language', senb: 'language', follow: 'language', songs: 'language', naming: 'language', bw: 'asd', taffaha: 'speech', articulation: 'speech', 'english-artic': 'speech', fluency: 'fluency' })[g.app] || 'other';
     function sections(list) { const out = new Map(); for (const g of list) { if (!out.has(g.app)) out.set(g.app, []); out.get(g.app).push(g); } return [...out].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1)); }
     const appHead = id => { const a = appInfo(id); return a ? `<header class="apphead"><img src="${esc(a.icon)}" alt="" width="44" height="44"><h2>${esc(appName(a))}</h2><button type="button" class="soft" data-open="${id}">${W('تدريب', 'Practise')}</button></header>` : `<header class="apphead"><span class="face">${face(headOf(S.child.id))}</span><h2>${W('في الجلسة مع أحمد غانم', 'In the session with Ahmad Ghanem')}</h2></header>`; };
     function goalsView(list) {
