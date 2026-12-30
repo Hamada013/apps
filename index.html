@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#eef4f5">
 <title>لوحة طفلي</title>
-<meta name="description" content="تطبيقات طفلكم وأهدافه وخطته ووقت التدريب في البيت، مع أحمد غانم.">
+<meta name="description" content="تطبيقات طفلكم وأهدافه وخطته ووقت التدريب في البيت، مع اختصاصي الكلام واللغة أحمد غانم.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="same-origin">
 <meta name="mobile-web-app-capable" content="yes">
@@ -28,6 +28,8 @@
 </head>
 <body>
 <div id="app"><noscript><p class="note">فعّلوا JavaScript لعرض اللوحة.</p></noscript></div>
+<!-- Opened from a private link (or its QR code) on a new phone: the welcome shows at once, while the rest loads. board.js goes on from it. -->
+<script>(()=>{const k=/[?&#]k=([A-HJ-NP-Z2-9]{12})/i.exec(location.search+location.hash);let v=null,m='';try{v=JSON.parse(localStorage.getItem('speech-entry-key-v1'));m=JSON.parse(localStorage.getItem('speech-entry-v1'))?.mode||''}catch{}if(!k||m==='therapist'||m==='parent'&&v===k[1].toUpperCase())return;document.body.className='opening';document.getElementById('app').innerHTML='<main class="opening"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55"/><circle class="run" cx="60" cy="60" r="55" pathLength="100"/></svg><span class="pic"><img src="assets/logo.webp" width="132" height="132" alt=""></span></div><div role="status"><h1>أهلاً وسهلاً!</h1><p>نفتح لوحة طفلكم…</p></div><div class="row" aria-hidden="true"></div></main>';for(const f of['app','auth','firestore']){const l=document.createElement('link');l.rel='modulepreload';l.href='https://www.gstatic.com/firebasejs/13.4.0/firebase-'+f+'.js';document.head.append(l)}})()</script>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
 </body>
 </html>
