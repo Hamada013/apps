@@ -22,6 +22,17 @@ button,input,textarea{font:inherit;color:inherit;letter-spacing:normal}button{bo
 .face{display:block;flex:none;padding:0;border-radius:50%}.face svg{width:100%;height:100%}
 
 /* Sign-in */
+.opening main,main.opening{min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:22px;padding:calc(var(--t) + 24px) var(--s) calc(var(--b) + 24px);text-align:center}
+.opening h1{font-size:32px;font-weight:900;line-height:1.35}.opening p{color:var(--muted);font-size:18px;font-weight:600}
+.ring{position:relative;width:196px;height:196px}.ring>svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}.ring>svg circle{fill:var(--card);stroke:var(--soft);stroke-width:5}
+.ring>svg .run{fill:none;stroke:var(--teal-2);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:ring-on 9s cubic-bezier(.1,.7,.3,1) forwards;transition:stroke-dashoffset 1.3s ease-out}
+.ready .ring>svg .run{animation:none;stroke-dashoffset:0}
+.ring .pic{position:absolute;inset:24px;display:grid;place-items:center;animation:ring-breathe 1.8s ease-in-out infinite}.ring .pic img{width:132px;height:132px}.ring .pic .face{width:136px;height:136px}
+.ready .pic{animation:ring-pop .6s cubic-bezier(.3,1.5,.5,1) both}.ready h1{animation:ring-up .45s ease-out both}
+.opening .row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:52px;max-width:372px}.opening .row img{width:52px;height:52px;border-radius:15px;background:var(--card);animation:ring-pop .5s cubic-bezier(.3,1.5,.5,1) calc(.25s + var(--i)*.11s) both}
+@keyframes ring-on{from{stroke-dashoffset:100}to{stroke-dashoffset:12}}@keyframes ring-breathe{50%{transform:scale(1.045)}}@keyframes ring-pop{from{transform:scale(.4);opacity:0}}@keyframes ring-up{from{transform:translateY(10px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ring>svg .run{animation:none;transition:none;stroke-dashoffset:40}.ready .ring>svg .run{stroke-dashoffset:0}.ring .pic,.ready .pic,.ready h1,.opening .row img{animation:none}}
+.door .own{display:block}.door .own[hidden]{display:none}.door a.main{display:grid;place-items:center;text-decoration:none}.door form>img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .door main,main.door{min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:10px;padding:calc(var(--t) + 24px) var(--s) calc(var(--b) + 24px)}
 .door form,.ended{display:grid;gap:14px;width:min(100%,400px);inline-size:min(calc(100vw - 2*var(--s)),400px);text-align:center}
 .door form>img{width:116px;height:116px;margin:0 auto 2px}

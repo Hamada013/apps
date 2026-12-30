@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>لوحة طفلي</title>
 <!-- Some message apps add an invisible mark to the end of the link (this broke the first messages, 26/12/2026). Any wrong
-     address under /apps/ opens the board, and keeps the private link that comes after the #. -->
-<script>location.replace('/apps/'+location.hash.replace(/(?:%E2%80%[89AB][0-9A-F]|[\u200b-\u200f\u202a-\u202e\u2066-\u2069])+/gi,''))</script>
+     address under /apps/ opens the board, and keeps the private link that comes after the ? or the #. -->
+<script>location.replace('/apps/'+(location.search+location.hash).replace(/(?:%E2%80%[89AB][0-9A-F]|[\u200b-\u200f\u202a-\u202e\u2066-\u2069])+/gi,''))</script>
 <style>body{margin:0;min-height:100dvh;display:grid;place-content:center;padding:24px;background:#eef4f5;color:#17323c;font:700 19px/1.8 "Geeza Pro","Segoe UI",system-ui,sans-serif;text-align:center}a{color:#1f5e6d}</style>
 </head>
 <body><p><a href="/apps/">افتحوا لوحة طفلي</a></p></body>

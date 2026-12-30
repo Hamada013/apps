@@ -23,10 +23,10 @@
     let lang = get(LANG) === 'en' ? 'en' : 'ar'; const W = (ar, en) => lang === 'en' ? en : ar;
     // The key in a private link, or typed on its own: 12 letters and digits (no 0/O, 1/I/L).
     const keyIn = text => (/(?:^|[#&?]k=)([A-HJ-NP-Z2-9]{12})(?![A-Za-z0-9])/i.exec(String(text || '').trim()) || [])[1]?.toUpperCase() || '';
-    // iPhone and iPad keep a home-screen page's storage apart from Safari's, so there the link stays in the address: the
-    // icon made from it opens signed in. Everywhere else the key leaves the address bar at once.
-    const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const address = tab => { const t = tab && tab !== 'home' ? tab : '', k = IOS && !S.preview && get(KEY); return location.pathname + location.search + (k ? `#k=${k}${t ? '&t=' + t : ''}` : t ? '#' + t : ''); };
+    // The key stays in the address on every phone (30/12/2026): a home-screen icon, «open in browser» from inside a message
+    // app, or the address copied to the other parent then all open the board signed in. It used to leave the address, and
+    // the family that copied it got an empty link and a box asking for the link.
+    const address = tab => { const t = tab && tab !== 'home' ? tab : '', k = !S.preview && keyIn(get(KEY)); return location.pathname + (k ? '?k=' + k : location.search.replace(/[?&]k=[^&]*/g, '')) + (t ? '#' + t : ''); };
     const tabIn = () => { const h = location.hash.slice(1), t = /(?:^|&)t=([\w=-]+)/.exec(h); return t ? t[1] : /^\w*k=/.test(h) ? '' : h; };
 
     // ---- Words for numbers and dates (day/month/year, Western digits) ----
@@ -93,30 +93,52 @@
     async function loadBanks() { await Promise.all(groups().map(async g => { if (!S.banks.has(g.app.id)) { const b = await A.bank(g.app); if (b) S.banks.set(g.app.id, b); } })); }
 
     // ---- Sign-in: the private link does it; there is nothing to type ----
+    const wait = ms => new Promise(done => setTimeout(done, ms)), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /** The first seconds: the board gets ready by itself, then greets the child by name with the child's own apps. */
+    function opening() {
+        document.title = W('لوحة طفلي', 'My child’s board'); page('opening');
+        app.innerHTML = `<main class="opening"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55"/><circle class="run" cx="60" cy="60" r="55" pathLength="100"/></svg><span class="pic"><img src="assets/logo.webp" width="132" height="132" alt=""></span></div>
+            <div role="status"><h1>${W('أهلاً وسهلاً!', 'Welcome!')}</h1><p>${W('نفتح لوحة طفلكم…', 'Opening your child’s board…')}</p></div><div class="row" aria-hidden="true"></div></main>`;
+        const box = app.querySelector('.opening'), from = Date.now();
+        return async child => {
+            const name = String(child.name || '').trim().split(/\s+/)[0], icons = (child.apps || []).map(id => S.apps.find(a => a.id === id)?.icon).filter(Boolean).slice(0, 6);
+            if (!calm) await wait(Math.max(0, 1100 - (Date.now() - from)));
+            if (!box.isConnected) return;
+            box.classList.add('ready'); box.querySelector('.pic').innerHTML = `<span class="face">${face(headOf(child.id))}</span>`;
+            box.querySelector('h1').textContent = W(`أهلاً ${name}!`, `Hello ${name}!`); box.querySelector('p').textContent = W('نجهّز التطبيقات…', 'Getting the apps ready…');
+            box.querySelector('.row').innerHTML = icons.map((src, i) => `<img src="${esc(src)}" alt="" width="52" height="52" style="--i:${i}">`).join('');
+            await wait(calm ? 700 : 1500 + icons.length * 110);
+        };
+    }
     async function enter(link) {
-        page('board'); document.title = W('لوحة طفلي', 'My child’s board');
-        app.innerHTML = `<header class="top"><img src="assets/logo.webp" width="58" height="58" alt=""><h1 role="status">${W('أهلاً وسهلاً!', 'Welcome!')}<small>${W('نفتح لوحة طفلكم…', 'Opening your child’s board…')}</small></h1></header><main>${SuiteMotion.bones(1, true)}${SuiteMotion.bones(2, true)}</main>`;
+        const greet = opening();
         try {
-            if (await Clinic.owner()) { const child = await Clinic.find(link); if (!child) throw Object.assign(Error(), { code: 'refused' }); return await show(child, true); }
-            const child = await Clinic.join(link); put(KEY, link); remember(child); S.uid = await Clinic.uid(); await show(child);
+            if (await Clinic.owner()) { const child = await Clinic.find(link); if (!child) throw Object.assign(Error(), { code: 'refused' }); await greet(child); return await show(child, true); }
+            const child = await Clinic.join(link); put(KEY, link); remember(child); S.uid = await Clinic.uid(); await greet(child); await show(child);
         } catch (error) {
             const refused = String(error?.code || '') === 'refused';
             // An older link on a phone that is already signed in: the board opens as it is; the database decides.
-            if (refused && get(ENTRY)?.mode === 'parent') return boot();
-            door(refused ? W('هذا الرابط لا يفتح الآن: ربما أُقفل أو أُرسل لكم رابط أحدث. راسلوا أحمد غانم.', 'This link does not open now: it may be locked, or you were sent a newer one. Please write to Ahmad Ghanem.')
-                : navigator.onLine ? W('تعذّر الاتصال. أعيدوا المحاولة.', 'Could not connect. Please try again.') : W('تحتاجون إلى الإنترنت لأول دخول. سيُفتح وحده عند عودته.', 'The first sign-in needs the internet. It opens by itself when you are online.'), link);
+            if (refused && get(ENTRY)?.mode === 'parent') { history.replaceState(null, '', address('home')); return boot(); }
+            door(refused ? W('اللوحة لا تفتح الآن: ربما أُقفلت مؤقتاً، أو وصلكم رابط أحدث.', 'The board does not open now: it may be locked for a while, or you were sent a newer link.')
+                : navigator.onLine ? W('تعذّر الاتصال.', 'Could not connect.') : W('أول مرة تحتاج إلى الإنترنت. ستُفتح اللوحة وحدها عند عودته.', 'The first time needs the internet. The board opens by itself when you are online.'), refused ? '' : link);
             if (!refused) addEventListener('online', () => { if (document.body.className === 'door') enter(link); }, { once: true });
         }
     }
+    /** When there is nothing to open: no box to fill in. With a link that could not connect, one button tries again; otherwise
+     *  one button asks for the link. The therapist's own field (the launcher, or a pasted link) opens by holding the picture. */
     function door(message = '', link = '') {
         document.title = W('لوحة طفلي', 'My child’s board'); page('door');
-        app.innerHTML = `<main class="door"><form novalidate><img src="assets/logo.webp" width="116" height="116" alt=""><h1>${W('لوحة طفلي', 'My child’s board')}</h1><p class="hello">${W('افتحوا الرابط الذي أرسله أحمد غانم، فتُفتح اللوحة وحدها.', 'Open the link Ahmad Ghanem sent you, and the board opens by itself.')}</p>
-            <input name="link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="300" placeholder="${W('أو ألصقوا الرابط هنا', 'Or paste the link here')}" aria-label="${W('الرابط الذي أرسله أحمد غانم', 'The link Ahmad Ghanem sent')}" value="${esc(link)}">
-            <button type="submit" class="main">${W('دخول', 'Sign in')}</button><p class="error" role="alert">${esc(message)}</p><a class="text" href="https://wa.me/${PHONE}" target="_blank" rel="noopener">${W('مراسلة أحمد غانم', 'Write to Ahmad Ghanem')}</a></form><button type="button" class="text" data-lang>${W('English', 'العربية')}</button></main>`;
-        const form = app.querySelector('form'), alert = form.querySelector('.error');
-        // The therapist's own way back to the launcher with every app: typed, never shown.
-        form.link.oninput = () => { if (form.link.value.trim() === '013') { put(ENTRY, { mode: 'therapist' }); boot(); } };
-        form.onsubmit = event => { event.preventDefault(); const key = keyIn(form.link.value); if (!key) { alert.textContent = W('ألصقوا الرابط كاملاً كما وصلكم.', 'Paste the whole link as it was sent to you.'); form.link.focus(); return; } enter(key); };
+        const ask = `https://wa.me/${PHONE}?text=${encodeURIComponent(W('مرحباً، من فضلكم أرسلوا لنا رابط لوحة طفلنا.', 'Hello, please send us the link to our child’s board.'))}`;
+        app.innerHTML = `<main class="door"><form novalidate><img src="assets/logo.webp" width="116" height="116" alt="" draggable="false"><h1>${W('لوحة طفلي', 'My child’s board')}</h1>
+            <p class="hello" role="status">${message ? esc(message) : W('لكل عائلة رابط خاص. افتحوه من رسالة أحمد غانم، فتُفتح اللوحة وحدها.', 'Every family has its own link. Open it from Ahmad Ghanem’s message, and the board opens by itself.')}</p>
+            <div class="own" hidden><input name="link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="300" aria-label="${W('الرابط', 'The link')}"></div>
+            ${link ? `<button type="button" class="main" data-retry>${W('حاولوا مجدداً', 'Try again')}</button><a class="text" href="${ask}" target="_blank" rel="noopener">${W('مراسلة أحمد غانم', 'Write to Ahmad Ghanem')}</a>` : `<a class="main" href="${ask}" target="_blank" rel="noopener">${W('اطلبوا الرابط من أحمد غانم', 'Ask Ahmad Ghanem for the link')}</a>`}</form><button type="button" class="text" data-lang>${W('English', 'العربية')}</button></main>`;
+        const form = app.querySelector('form'), own = form.querySelector('.own'), logo = form.querySelector('img'); let held = 0;
+        form.querySelector('[data-retry]')?.addEventListener('click', () => enter(link));
+        logo.onpointerdown = () => { clearTimeout(held); held = setTimeout(() => { own.hidden = false; form.link.focus(); }, 1500); };
+        logo.onpointerup = logo.onpointerleave = logo.onpointercancel = () => clearTimeout(held); logo.oncontextmenu = event => event.preventDefault();
+        form.link.oninput = () => { const v = form.link.value.trim(), key = keyIn(v); if (v === '013') { put(ENTRY, { mode: 'therapist' }); boot(); } else if (key) enter(key); };
+        form.onsubmit = event => event.preventDefault();
     }
     // The sign-in every app reads. Boy or girl, date of birth and version come from the clinic board and reach the apps here.
     const entryOf = ({ id, name, code, apps = [], locked = [], paused = false, until = null, gender = '', birth = '', group = '' }) => ({ mode: 'parent', child: { id, name, code, apps, locked, paused: !!paused, until, gender, birth, group } });
@@ -392,14 +414,14 @@
         }
         if (hash.get('l')) setLang(hash.get('l'));
         // A link sent before 26/12/2026 held the name and the number; it still opens on a phone that used it.
-        let key = keyIn(location.hash); if (!key && /^\d{6}$/.test(hash.get('c') || '') && hash.get('n')) key = await Clinic.oldKey(hash.get('n').slice(0, 60), hash.get('c'));
+        let key = keyIn(location.search) || keyIn(location.hash); if (!key && /^\d{6}$/.test(hash.get('c') || '') && hash.get('n')) key = await Clinic.oldKey(hash.get('n').slice(0, 60), hash.get('c'));
         const entry = get(ENTRY), saved = get(CACHE);
         if (entry?.mode === 'therapist') {
             if (!key) return launcher();
             try { if (await Clinic.owner()) { const child = await Clinic.find(key); if (child) return show(child, true); } } catch { /* no connection */ }
             return door(W('هذا جهاز المعالج. افتح الرابط على هاتف الأهل، أو سجّل الدخول إلى لوحة العيادة لترى المعاينة.', 'This is the therapist’s device. Open the link on the parents’ phone, or sign in to the clinic board to see the preview.'));
         }
-        if (key && (entry?.mode !== 'parent' || get(KEY) !== key)) { history.replaceState(null, '', location.pathname + location.search); return enter(key); }
+        if (key && (entry?.mode !== 'parent' || get(KEY) !== key)) { history.replaceState(null, '', `${location.pathname}?k=${key}`); return enter(key); }
         if (entry?.mode === 'parent' && entry.child) {
             S.uid = saved?.uid || ''; const child = saved?.id === entry.child.id ? { ...saved.doc, ...entry.child } : entry.child, tab = tabIn();
             S.child = child; S.tab = tab.startsWith('app=') ? 'home' : tab || 'home'; history.replaceState(null, '', address(S.tab));
