@@ -58,5 +58,5 @@
         const { store, a, db } = await load(), me = a.currentUser?.uid; if (!me) throw fail('permission-denied');
         await store.setDoc(store.doc(db, 'children', id, 'records', `family_${me}`), { app: 'family', device: me, label: 'لوحة الأهل', role: 'parents', updated: new Date().toISOString(), data: JSON.stringify(value) });
     }
-    root.Clinic = { join, watch, child, find, oldKey, owner, uid, save, normalizeName };
+    root.Clinic = { load, join, watch, child, find, oldKey, owner, uid, save, normalizeName };
 })(globalThis);
