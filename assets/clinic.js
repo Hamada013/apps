@@ -44,10 +44,11 @@
         try { localStorage.setItem(STATE, JSON.stringify({ mode: 'device', label: LABEL, role: 'parents' })); } catch { /* private mode */ }
         return { ...child, id: t.children[0] };
     }
-    /** Follows the child's document: next(child) at once and on every change; fail(error) when the database refuses. Returns stop(). */
+    /** «unavailable»: no connection yet (the database kit answers from an empty memory); it goes on following by itself.
+     *  Follows the child's document: next(child) at once and on every change; fail(error) when the database refuses. Returns stop(). */
     function watch(id, next, failed) {
         let stop = () => {}, over = false;
-        load().then(({ store, a, db }) => { if (over) return; if (!a.currentUser) return failed(fail('permission-denied')); stop = store.onSnapshot(store.doc(db, 'children', id), snap => next(snap.exists() ? { ...snap.data(), id } : null), failed); }).catch(failed);
+        load().then(({ store, a, db }) => { if (over) return; if (!a.currentUser) return failed(fail('permission-denied')); stop = store.onSnapshot(store.doc(db, 'children', id), { includeMetadataChanges: true }, snap => { if (snap.metadata?.fromCache) { if (!snap.exists() && !over) failed(fail('unavailable')); return; } if (over) return; next(snap.exists() ? { ...snap.data(), id } : null); }, failed); }).catch(failed);
         return () => { over = true; stop(); };
     }
     /** The child's document now (apps, end date, goals…). Null when it is gone; 'permission-denied' when the period ended. */
@@ -58,5 +59,9 @@
         const { store, a, db } = await load(), me = a.currentUser?.uid; if (!me) throw fail('permission-denied');
         await store.setDoc(store.doc(db, 'children', id, 'records', `family_${me}`), { app: 'family', device: me, label: 'لوحة الأهل', role: 'parents', updated: new Date().toISOString(), data: JSON.stringify(value) });
     }
-    root.Clinic = { load, join, watch, child, find, oldKey, owner, uid, save, normalizeName };
+    /** Deleted on the clinic board? Only the marker the database keeps (no name in it) says so; a refusal alone does not. */
+    async function closed(id) { try { const { store, a, db } = await load(); if (!a.currentUser) return false; const snap = await store.getDoc(store.doc(db, 'joinCodes', `gone-${id}`)); return snap.exists() && snap.data().role === 'gone'; } catch { return false; } }
+    /** This device's quiet sign-in ends and is deleted (never the owner's account). */
+    async function leave() { try { const { auth, a } = await load(); if (!a.currentUser?.isAnonymous) return; try { await auth.deleteUser(a.currentUser); } catch { await auth.signOut(a); } } catch { /* offline */ } }
+    root.Clinic = { closed, leave, load, join, watch, child, find, oldKey, owner, uid, save, normalizeName };
 })(globalThis);

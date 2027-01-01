@@ -158,24 +158,35 @@
     }
     // What the therapist changes shows by itself: apps, locks, end date, goals. The board opens at once from what the phone remembers.
     async function took(child) {
-        S.offline = false; if (!child || child.removed) return door(W('لم يعد هذا الحساب موجوداً. راسلوا اختصاصي الكلام واللغة أحمد غانم.', 'This account no longer exists. Please write to SLP. Ahmad Ghanem.'));
+        const wasOff = S.offline; S.offline = false; if (!child || child.removed) return refused({ code: 'permission-denied' });
         const was = S.child, wasShut = S.shut, same = JSON.stringify(child) === JSON.stringify(was); S.child = child; remember(child);
         if (child.paused || ended(child)) return shut(child.paused ? 'paused' : 'ended');
         S.shut = ''; const now = frame?.dataset.app;
         if (now && !(child.apps || []).includes(now)) { await closeFrame(true); lockedSheet(now); }
-        if (!same || wasShut || document.body.className !== 'board') { await loadBanks(); if (!frame) draw(); }
+        if (!same || wasShut || wasOff || document.body.className !== 'board') { await loadBanks(); if (!frame) draw(); }
         const fresh = wasShut ? [] : (child.apps || []).filter(id => !(was?.apps || []).includes(id) && appInfo(id)); if (fresh.length && !frame) SuiteMotion.say(W(`تطبيق جديد: ${appName(appInfo(fresh[0]))}`, `A new app: ${appName(appInfo(fresh[0]))}`));
         sendNotes();
     }
-    function refused(error) {
+    /** Deleted on the clinic board: this phone forgets the child and says so. Only after the database itself said «closed». */
+    async function over() { S.stop?.(); S.stop = null; await closeFrame(); const child = S.child; await SpeechForget.device('parent', [child]); await Clinic.leave(); S.child = null; S.shut = ''; history.replaceState(null, '', location.pathname); overScreen(); }
+    function overScreen() {
+        document.title = W('لوحة طفلي', 'My child’s board'); dialog.close(); page('door');
+        app.innerHTML = `<main class="door"><div class="ended"><img src="assets/logo.webp" width="116" height="116" alt=""><h1>${W('أُغلق هذا الحساب', 'This account is closed')}</h1><p class="hello">${W('أغلق اختصاصي الكلام واللغة أحمد غانم هذا الحساب، وأُزيلت بياناته من هذا الهاتف. إن كان عندكم سؤال فراسلوه.', 'SLP. Ahmad Ghanem has closed this account, and its data was removed from this phone. If you have a question, please write.')}</p><a class="main" href="https://wa.me/${PHONE}" target="_blank" rel="noopener">${W('واتساب', 'WhatsApp')}</a></div></main>`;
+    }
+    async function refused(error) {
+        if (!S.child) return;
         if (!String(error?.code || '').includes('permission')) { S.offline = true; if (!frame && !S.shut && document.body.className === 'board') draw(); return; }
+        const was = S.child; if (!S.preview && await Clinic.closed(was.id)) { if (S.child === was) await over(); return; } if (S.child !== was) return;
         const entry = get(ENTRY); if (entry?.mode === 'parent') { entry.child.refused = true; put(ENTRY, entry); }
         shut(ended(S.child) && !S.child.paused ? 'ended' : 'paused');
     }
-    function follow() { S.stop?.(); if (S.preview || !S.child) return; S.stop = Clinic.watch(S.child.id, child => { Clinic.uid().then(id => { S.uid = id; }).catch(() => {}); took(child); }, error => { S.stop = null; refused(error); }); }
+    function follow() { S.stop?.(); if (S.preview || !S.child) return; S.stop = Clinic.watch(S.child.id, child => { Clinic.uid().then(id => { S.uid = id; }).catch(() => {}); took(child); }, error => { if (error?.code !== 'unavailable') S.stop = null; refused(error); }); }
     async function refresh() {
-        if (S.preview || !S.child) return; if (!S.stop) follow();
-        try { S.uid = await Clinic.uid(); await took(await Clinic.child(S.child.id)); } catch (error) { refused(error); }
+        if (S.preview || !S.child) return;
+        // While the board follows the child's page, every change is already here: nothing is read again.
+        if (S.stop && !S.shut && !S.offline) { S.uid = await Clinic.uid(); sendNotes(); return; }
+        S.stop?.(); S.stop = null; follow();
+        try { S.uid = await Clinic.uid(); } catch (error) { refused(error); }
     }
     // «مقفلة الآن»: no form and no way in. It asks again by itself, and opens as soon as the therapist switches it on.
     function shut(reason) {
@@ -184,7 +195,8 @@
             : [W(`لوحة ${esc(first())} مقفلة الآن`, `${esc(first())}’s board is locked for now`), W('أقفلها اختصاصي الكلام واللغة أحمد غانم مؤقتاً. كل ما تدرّبتم عليه محفوظ، وستُفتح وحدها حين يعيد فتحها. إن وصلكم رابط جديد، فافتحوه.', 'SLP. Ahmad Ghanem has locked it for a while. Everything you practised is saved, and it opens by itself when it is turned on again. If you were sent a new link, open that one.')];
         app.innerHTML = `<main class="door"><div class="ended"><span class="face shut">${face(headOf(S.child.id))}<i>${I.lock}</i></span><h1>${head}</h1><p class="hello">${text}</p><a class="main" href="https://wa.me/${PHONE}" target="_blank" rel="noopener">${W('واتساب', 'WhatsApp')}</a><button type="button" class="text" data-again>${W('إعادة المحاولة', 'Try again')}</button><p class="error" role="status"></p></div></main>`;
     }
-    setInterval(() => { if (S.shut && document.visibilityState === 'visible' && navigator.onLine) refresh(); }, 20000);
+    // Every 20 seconds for two minutes, then every three minutes, and at once when the phone comes back to the board.
+    let tries = 0, tried = 0; setInterval(() => { if (!S.shut || document.visibilityState !== 'visible') { tries = 0; return; } if (navigator.onLine && Date.now() - tried >= (tries < 6 ? 20000 : 180000) - 500) { tries++; tried = Date.now(); refresh(); } }, 20000);
     const card = (cls, title, body, extra = '') => `<section class="card ${cls}">${title ? `<header><h2>${title}</h2>${extra}</header>` : ''}${body}</section>`;
     function draw() {
         if (!S.child) return; if (!S.preview && (S.child.paused || ended(S.child))) return shut(S.child.paused ? 'paused' : 'ended');
@@ -423,6 +435,7 @@
             return door(W('هذا جهاز المعالج. افتح الرابط على هاتف الأهل، أو سجّل الدخول إلى لوحة العيادة لترى المعاينة.', 'This is the therapist’s device. Open the link on the parents’ phone, or sign in to the clinic board to see the preview.'));
         }
         if (key && (entry?.mode !== 'parent' || get(KEY) !== key)) { history.replaceState(null, '', `${location.pathname}?k=${key}`); return enter(key); }
+        if (entry?.mode === 'parent' && entry.child?.closed) return overScreen();
         if (entry?.mode === 'parent' && entry.child) {
             S.uid = saved?.uid || ''; const child = saved?.id === entry.child.id ? { ...saved.doc, ...entry.child } : entry.child, tab = tabIn();
             S.child = child; S.tab = tab.startsWith('app=') ? 'home' : tab || 'home'; history.replaceState(null, '', address(S.tab));

@@ -53,21 +53,23 @@
         me = { ...who, id: sid }; put(KEY, key); put(STATE, { mode: 'device', role: 'specialist', label: who.name });
     }
     const keep = () => { if (preview) return; put(ENTRY, { mode: 'specialist', specialist: { id: me.id, name: me.name, apps: me.apps || [], assess: !!me.assess, forms: me.forms || [], agreed: !!me.agreed, paused: !!me.paused, until: me.until || null } }); put(CACHE, { key, me, kids }); };
+    const limit = () => me.cases || 10, full = () => kids.length >= limit();
     const ended = () => Date.parse(me.until) < Date.now(), open = () => me.agreed && !me.paused && !ended();
+    const answer0 = snap => { if (snap.metadata?.fromCache) throw fail('unavailable'); return snap; }; // without internet the kit answers from an empty memory
     async function loadKids() {
-        const { store, db } = await C.load();
-        kids = (await store.getDocs(store.query(store.collection(db, 'children'), store.where('specialist', '==', me.id)))).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.created).localeCompare(String(b.created)));
-        if (!preview) put(KIDS, kids.map(({ id, name }) => ({ id, name }))); keep();
+        const { store, db } = await C.load(), before = kids;
+        kids = answer0(await store.getDocs(store.query(store.collection(db, 'children'), store.where('specialist', '==', me.id)))).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.created).localeCompare(String(b.created)));
+        if (!preview) { put(KIDS, kids.map(({ id, name }) => ({ id, name }))); const gone = []; for (const kid of before) if (!kidOf(kid.id) && await C.closed(kid.id)) gone.push(kid); if (gone.length) await window.SpeechForget.kids(gone, { names: true }); } keep();
     }
     async function loadKid(id) {
-        const { store, db } = await C.load(), part = async name => (await store.getDocs(store.collection(db, 'children', id, name))).docs.map(d => ({ id: d.id, ...d.data() }));
+        const { store, db } = await C.load(), part = async name => answer0(await store.getDocs(store.collection(db, 'children', id, name))).docs.map(d => ({ id: d.id, ...d.data() }));
         const [r, t] = await Promise.all([part('records'), me.assess ? part('assessments').catch(() => []) : []]);
         recs.set(id, r.flatMap(x => { try { return [{ ...x, child: JSON.parse(x.data) }]; } catch { return []; } })); tests.set(id, t.filter(x => x.form !== 'rehab-plan')); delete kidOf(id)?.groups;
     }
     // The owner's switches (locked, apps, assessments) show here at once.
     async function follow() {
         const { store, db } = await C.load(); stop();
-        stop = store.onSnapshot(store.doc(db, 'specialists', me.id), s => { if (!s.exists()) return gone(); const was = JSON.stringify([me.paused, me.agreed, me.until, me.apps, me.assess, me.forms, me.name]), opened = open(); me = { ...s.data(), id: me.id }; keep(); if (JSON.stringify([me.paused, me.agreed, me.until, me.apps, me.assess, me.forms, me.name]) !== was) { if (!opened && open()) start(); else draw(); } }, e => { if (refused(e)) gone(); });
+        stop = store.onSnapshot(store.doc(db, 'specialists', me.id), { includeMetadataChanges: true }, s => { if (s.metadata?.fromCache) return; if (!s.exists()) return gone(); const was = JSON.stringify([me.paused, me.agreed, me.until, me.cases, me.apps, me.assess, me.forms, me.name]), opened = open(); me = { ...s.data(), id: me.id }; keep(); if (JSON.stringify([me.paused, me.agreed, me.until, me.cases, me.apps, me.assess, me.forms, me.name]) !== was) { if (!opened && open()) start(); else draw(); } }, e => { if (refused(e)) gone(); });
     }
     async function answer(yes) {
         if (preview) return say('معاينة فقط: الجواب للاختصاصي.');
@@ -94,7 +96,13 @@
     const MESSAGE = `<ul class="says">${li('eye', `يتابع ${NAME} الحالات التي تضيفونها هنا.`)}${li('list', 'يرى الاسم الأول والعمر والجنس، والتطبيقات المستعملة، والجلسات والنتائج.')}${li('home', 'أضيفوا الطفل بعد موافقة أهله على ذلك.')}${li('lock', 'تبقى البوابة مقفلة إلى أن توافقوا.')}</ul>`;
     const gate = (title, text, button = '') => { document.body.className = ''; app.innerHTML = `<main class="gate"><section class="card mid"><img src="${LOGO}" alt=""><h1 tabindex="-1">${title}</h1><p>${text}</p>${button}</section></main>`; };
     const WRITE = '<a class="main" href="https://wa.me/963988451245" target="_blank" rel="noopener">واتساب</a>';
-    function gone() { stop(); if (!preview) { const e = get(ENTRY); if (e?.mode === 'specialist') { e.specialist.refused = true; put(ENTRY, e); } drop(CACHE); } gate('هذا الرابط لم يعد يعمل', `اطلبوا رابطاً جديداً من ${NAME}. حالاتكم محفوظة.`, WRITE); }
+    const overText = () => gate('أُغلقت هذه البوابة', `أغلق ${NAME} هذه البوابة، وأُزيلت بياناتها من هذا الجهاز. إن كان عندكم سؤال فراسلوه.`, WRITE);
+    async function gone() {
+        stop(); const id = me?.id || get(ENTRY)?.specialist?.id;
+        // Closed for good, or only an old link? Only the database's own marker removes anything from this device.
+        if (!preview && id && get(ENTRY)?.mode === 'specialist' && await C.closed(id)) { await window.SpeechForget.device('specialist', kids.length ? kids : get(KIDS, [])); await C.leave(); kids = []; me = null; history.replaceState(null, '', location.pathname); return overText(); }
+        if (!preview) { const e = get(ENTRY); if (e?.mode === 'specialist' && !e.specialist.closed) { e.specialist.refused = true; put(ENTRY, e); } drop(CACHE); } gate('هذا الرابط لم يعد يعمل', `اطلبوا رابطاً جديداً من ${NAME}. حالاتكم محفوظة.`, WRITE);
+    }
     const kidOf = id => kids.find(k => k.id === id), first = name => String(name || '').split(' ')[0];
     function age(birth) {
         if (!birth) return ''; const [y, m, d] = birth.split('-').map(Number), n = new Date(); let months = (n.getFullYear() - y) * 12 + n.getMonth() + 1 - m - (n.getDate() < d ? 1 : 0); if (months < 0) months = 0;
@@ -112,7 +120,7 @@
         document.body.className = ''; const k = kidOf(kid);
         app.innerHTML = `${bar}<main class="sp"><header class="sp-top"><img src="${LOGO}" alt=""><h1>بوابة الاختصاصي<small>${[esc(me.name), esc(me.place || ''), `حتى ${dmy(me.until)}`].filter(Boolean).join(' · ')}</small></h1></header>
             ${offline ? '<p class="note" role="status">لا يوجد اتصال بالإنترنت. التطبيقات المحفوظة على الجهاز تعمل، ويصل التقدّم عند الاتصال.</p>' : ''}
-            <div class="sec"><h2>الأطفال</h2><button type="button" class="icon" data-add aria-label="إضافة طفل" title="إضافة طفل">${svg(I.plus)}</button></div>
+            <div class="sec"><h2>الأطفال <small>${kids.length} من ${limit()}</small></h2><button type="button" class="icon" data-add aria-label="إضافة طفل" title="إضافة طفل">${svg(I.plus)}</button></div>
             ${kids.length ? `<div class="kids">${kids.map(x => `<button type="button" class="kid" data-kid="${esc(x.id)}" aria-pressed="${x.id === kid}">${face(x.face)}<span><b>${esc(x.name)}</b><small>${[age(x.birth), x.gender === 'female' ? 'بنت' : x.gender === 'male' ? 'صبي' : ''].filter(Boolean).join(' · ')}</small></span></button>`).join('')}</div>` : `<section class="card empty">${face('fox')}<p>أضيفوا أول طفل لتبدأ الجلسة.</p><button type="button" class="main" data-add>إضافة طفل</button></section>`}
             ${k ? child(k) : kids.length ? '<p class="note">اختاروا طفلاً لفتح تطبيقاته.</p>' : ''}
             <footer class="sp-foot"><button type="button" class="text" data-message>رسالة المتابعة</button><button type="button" class="text" data-leave>إنهاء البوابة على هذا الجهاز</button></footer></main>`;
@@ -169,7 +177,9 @@
     const closeButton = `<button type="button" class="icon" data-x aria-label="إغلاق">${svg(I.x)}</button>`;
 
     // ---- A child: adding and correcting ----
+    const fullNote = () => showDialog(`<header><h2 id="dialog-title">اكتمل عدد الحالات</h2>${closeButton}</header><p>عدد الحالات المفتوحة لكم ${limit()}. لإضافة حالة جديدة، اطلبوا زيادة العدد من ${NAME}. حالاتكم الحالية تعمل كما هي.</p><div class="row"><a class="main" href="https://wa.me/963988451245?text=${encodeURIComponent('مرحباً، أرجو زيادة عدد الحالات في بوابتي.')}" target="_blank" rel="noopener">واتساب</a></div>`);
     function childForm(k) {
+        if (!k && full() && !preview) return fullNote();
         let gender = k?.gender || ''; const now = new Date(), [y, m, d] = (k?.birth || '').split('-').map(Number), months = k?.birth ? Math.max(0, (now.getFullYear() - y) * 12 + now.getMonth() + 1 - m - (now.getDate() < d ? 1 : 0)) : null;
         showDialog(`<header><h2 id="dialog-title">${k ? 'بيانات الطفل' : 'إضافة طفل'}</h2>${closeButton}</header><form class="add" novalidate>
             <label class="f">الاسم الأول<input type="text" name="n" autocomplete="off" maxlength="30" value="${esc(k?.name || '')}"></label>
@@ -258,6 +268,7 @@
     async function boot() {
         const inLink = /[?&#]s=([A-HJ-NP-Z2-9]{12})/i.exec(location.search + location.hash)?.[1]?.toUpperCase(), entry = get(ENTRY), from = Date.now(), saved = get(CACHE);
         key = inLink || get(KEY) || '';
+        if (!inLink && entry?.specialist?.closed) return overText();
         if (!key) return gate('بوابة الاختصاصي', `افتحوا الرابط الخاص الذي أرسله ${NAME}، فتُفتح البوابة وحدها.`, WRITE);
         // Seen before on this device: the page shows at once, and the database corrects it.
         const known = saved?.key === key && entry?.mode === 'specialist' && !entry.specialist?.refused; if (known) { me = saved.me; kids = saved.kids || []; kid = get(PICK) || ''; draw(); }
@@ -274,7 +285,7 @@
         }
     }
     // Coming back from an app: the new results.
-    let last = Date.now(); const back = async () => { if (document.visibilityState !== 'visible' || !me || offline || !(open() || preview) || Date.now() - last < 4000) return; last = Date.now(); const id = kid; try { await loadKids(); if (kidOf(id)) await loadKid(id); if (kid === id && !dialog.open) draw(); } catch { /* offline: keep the page */ } };
+    let last = Date.now(), listed = Date.now(), away = false; addEventListener('pagehide', () => { away = true; }); const back = async () => { if (document.visibilityState !== 'visible' || !me || offline || !(open() || preview) || Date.now() - last < 4000) return; last = Date.now(); const id = kid; try { if (Date.now() - listed > 30 * 60000) { listed = Date.now(); await loadKids(); } if (kidOf(id) && away) await loadKid(id); away = false; if (kid === id && !dialog.open) draw(); } catch { /* offline: keep the page */ } };
     document.addEventListener('visibilitychange', back); addEventListener('pageshow', e => { if (e.persisted) back(); }); addEventListener('online', () => { if (offline) boot(); });
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
     boot();
