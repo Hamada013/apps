@@ -14,6 +14,13 @@
  * in each app reads VIEW); the board saves nothing from there, and the therapist's own sign-in is not touched. */
 (() => {
     'use strict';
+    // A copy on someone else's website does not open (same guard as in the apps' speech-entry.js).
+    const host = window.location?.hostname || '';
+    if (host.includes('.') && !/hamada013|ahmadghanem|^[\d.]+$|\.(local|localhost|lan|home|test)$/i.test(host)) {
+        const shut = () => { window.document.body.innerHTML = '<main style="position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;background:#fff;color:#1d3b2f;font:600 20px/1.7 system-ui;text-align:center"><p lang="ar" dir="rtl" style="margin:0">هذه نسخة غير مرخّصة</p><p lang="en" dir="ltr" style="margin:0">This is an unlicensed copy</p><a style="padding:14px 28px;border-radius:16px;background:#1f7a55;color:#fff;text-decoration:none" href="https://ahmadghanem-slp.pages.dev">Ahmad Ghanem</a></main>'; };
+        if (window.document.body) shut(); window.document.addEventListener('DOMContentLoaded', () => { shut(); window.setTimeout(shut, 1500); });
+        return;
+    }
     const A = window.FDApps, Clinic = window.Clinic, app = document.getElementById('app');
     const ENTRY = 'speech-entry-v1', LINK = 'speech-entry-link-v1', CACHE = 'family-board-v1', LANG = 'family-board-lang', NOTES = 'family-notes-v1', FACE = 'family-face-v1', SEEN = 'family-seen-v1', HELLO = 'family-hello-v1', WHO = 'speech-child-profile-v1', KEY = 'speech-entry-key-v1', KNOWN = 'family-apps-v1', HEARTS = 'family-hearts-v1', VIEW = 'suite-family-view';
     const PHONE = '963988451245', SITE = 'https://ahmadghanem-slp.pages.dev';

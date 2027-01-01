@@ -10,6 +10,13 @@
    On the owner's own signed-in device the page is only a preview: nothing is kept or changed. */
 (() => {
     'use strict';
+    // A copy on someone else's website does not open (same guard as in the apps' speech-entry.js).
+    const host = window.location?.hostname || '';
+    if (host.includes('.') && !/hamada013|ahmadghanem|^[\d.]+$|\.(local|localhost|lan|home|test)$/i.test(host)) {
+        const shut = () => { window.document.body.innerHTML = '<main style="position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;background:#fff;color:#1d3b2f;font:600 20px/1.7 system-ui;text-align:center"><p lang="ar" dir="rtl" style="margin:0">هذه نسخة غير مرخّصة</p><p lang="en" dir="ltr" style="margin:0">This is an unlicensed copy</p><a style="padding:14px 28px;border-radius:16px;background:#1f7a55;color:#fff;text-decoration:none" href="https://ahmadghanem-slp.pages.dev">Ahmad Ghanem</a></main>'; };
+        if (window.document.body) shut(); window.document.addEventListener('DOMContentLoaded', () => { shut(); window.setTimeout(shut, 1500); });
+        return;
+    }
     const A = window.FDApps, C = window.Clinic, SITE = 'https://hamada013.github.io/', F = SITE + 'speech-website/forms/';
     const ENTRY = 'speech-entry-v1', STATE = 'speech-sync-state-v1', KIDS = 'speech-pro-children-v1', KEY = 'speech-pro-key-v1', HUB = 'speech-hub-child-v1', MAP = 'speech-sync-map-v1', CACHE = 'pro-portal-v1', PICK = 'pro-portal-child-v1';
     const NAME = 'اختصاصي الكلام واللغة أحمد\u00a0غانم', app = document.getElementById('app'), dialog = document.getElementById('dialog');
